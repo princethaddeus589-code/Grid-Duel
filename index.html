@@ -134,9 +134,14 @@ input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);bord
 <div id="toast" role="status"></div>
 
 <script>
-/* ===== 1. PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps > Web) ===== */
-const CONFIG={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT_ID",appId:"YOUR_APP_ID"};
-/* ========================================================================================================= */
+const firebaseConfig = {
+    apiKey: "AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",
+    authDomain: "grid-duel-hub.firebaseapp.com",
+    projectId: "grid-duel-hub",
+    storageBucket: "grid-duel-hub.firebasestorage.app",
+    messagingSenderId: "1023911057758",
+    appId: "1:1023911057758:web:35a7da861af3a767cc97cf"
+  };
 
 const $=s=>document.querySelector(s);
 const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
