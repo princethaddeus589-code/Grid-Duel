@@ -113,6 +113,9 @@ input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);bord
     <input id="email" type="email" placeholder="Email" autocomplete="email">
     <input id="pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
     <button class="btn" id="aGo">Log in</button>
+    <button class="link" id="aForgot">Forgot password?</button>
+    <p id="aOr" style="text-align:center;color:#555">or</p>
+    <button class="btn w" id="aGoogle">Continue with Google</button>
     <button class="link" id="aSw">New here? Create an account</button>
   </div>
 </div>
@@ -135,14 +138,13 @@ input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);bord
 
 <script>
 const firebaseConfig = {
-    apiKey: "AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",
-    authDomain: "grid-duel-hub.firebaseapp.com",
-    projectId: "grid-duel-hub",
-    storageBucket: "grid-duel-hub.firebasestorage.app",
-    messagingSenderId: "1023911057758",
-    appId: "1:1023911057758:web:35a7da861af3a767cc97cf"
-  };
-
+  apiKey: "AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",
+  authDomain: "grid-duel-hub.firebaseapp.com",
+  projectId: "grid-duel-hub",
+  storageBucket: "grid-duel-hub.firebasestorage.app",
+  messagingSenderId: "1023911057758",
+  appId: "1:1023911057758:web:35a7da861af3a767cc97cf"
+};
 const $=s=>document.querySelector(s);
 const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
@@ -163,34 +165,63 @@ async function initFB(){
     const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
     const app=a.initializeApp(CONFIG);
     fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
+    au.getRedirectResult(fb.auth).catch(()=>{});
     au.onAuthStateChanged(fb.auth,onAuth);
   }catch(e){fb=null;ui()}
 }
 async function onAuth(u){
   user=u;if(!u)uname=null;
-  if(u){try{const d=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',u.uid));if(d.exists())uname=d.data().username}catch{}syncHist()}
+  if(u){try{const d=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',u.uid));
+      if(d.exists()){uname=d.data().username;if($('#auth').classList.contains('on'))show('splash')}
+      else if(!busy)askName()}catch{}
+    syncHist()}
   ui();
 }
 
 /* ===== Auth ===== */
-function setMode(m){mode=m;$('#aT').textContent=m==='login'?'Log in':'Create account';$('#aGo').textContent=m==='login'?'Log in':'Sign up';
-  $('#uName').hidden=m==='login';$('#aSw').textContent=m==='login'?'New here? Create an account':'Have an account? Log in'}
+let busy=false;
+const erm=e=>(e.code||'Something went wrong').replace('auth/','').replace(/-/g,' ');
+function setMode(m){mode=m;const n=m==='name',l=m==='login';
+  $('#aT').textContent=n?'Choose a username':l?'Log in':'Create account';
+  $('#aGo').textContent=n?'Continue':l?'Log in':'Sign up';
+  $('#uName').hidden=l;$('#email').hidden=n;$('#pass').hidden=n;
+  $('#aGoogle').hidden=n;$('#aOr').hidden=n;$('#aForgot').hidden=!l;$('#aSw').hidden=n;
+  $('#aSw').textContent=l?'New here? Create an account':'Have an account? Log in'}
+function askName(){setMode('name');show('auth')}
+async function saveName(n){
+  const {fs,db,auth}=fb;
+  if(!/^[a-z0-9_]{3,15}$/.test(n)){toast('Username: 3-15 letters, numbers or _');return false}
+  if((await fs.getDoc(fs.doc(db,'usernames',n))).exists()){toast('That username is taken');return false}
+  const id=auth.currentUser.uid,b=fs.writeBatch(db);
+  b.set(fs.doc(db,'usernames',n),{uid:id});b.set(fs.doc(db,'users',id),{username:n});
+  await b.commit();uname=n;ui();return true}
 async function submitAuth(){
   if(!fb)return toast('Connect to the internet to use accounts.');
-  const {au,fs,auth,db}=fb,email=$('#email').value.trim(),pass=$('#pass').value;
+  const {au,fs,db,auth}=fb,email=$('#email').value.trim(),pass=$('#pass').value,n=$('#uName').value.trim().toLowerCase();
   try{
+    if(mode==='name'){if(await saveName(n)){setMode('login');show('splash')}return}
     if(mode==='signup'){
-      const n=$('#uName').value.trim().toLowerCase();
       if(!/^[a-z0-9_]{3,15}$/.test(n))return toast('Username: 3-15 letters, numbers or _');
       if((await fs.getDoc(fs.doc(db,'usernames',n))).exists())return toast('That username is taken');
-      const c=await au.createUserWithEmailAndPassword(auth,email,pass);
-      const b=fs.writeBatch(db);
-      b.set(fs.doc(db,'usernames',n),{uid:c.user.uid});
-      b.set(fs.doc(db,'users',c.user.uid),{username:n});
-      await b.commit();uname=n;ui();
+      busy=true;await au.createUserWithEmailAndPassword(auth,email,pass);
+      if(!(await saveName(n))){setMode('name');return}
     }else await au.signInWithEmailAndPassword(auth,email,pass);
     show('splash');
-  }catch(e){toast((e.code||'Something went wrong').replace('auth/','').replace(/-/g,' '))}
+  }catch(e){toast(erm(e))}finally{busy=false}
+}
+async function google(){
+  if(!fb)return toast('Connect to the internet to use accounts.');
+  const p=new fb.au.GoogleAuthProvider();
+  try{await fb.au.signInWithPopup(fb.auth,p)}
+  catch(e){
+    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return fb.au.signInWithRedirect(fb.auth,p);
+    if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(erm(e))}
+}
+async function forgot(){
+  if(!fb)return toast('Connect to the internet first.');
+  const e=$('#email').value.trim();if(!e)return toast('Type your email above first');
+  try{await fb.au.sendPasswordResetEmail(fb.auth,e);toast('Reset email sent. Check your inbox and spam folder.')}
+  catch(x){toast(erm(x))}
 }
 
 /* ===== History (saved on this device, and to the account when logged in) ===== */
@@ -289,6 +320,7 @@ $('#bHist').onclick=()=>show('history');
 $('#bAuth').onclick=async()=>{if(user){try{await fb.au.signOut(fb.auth);toast('Signed out')}catch{}}else show('auth')};
 $('#aGo').onclick=submitAuth;
 $('#aSw').onclick=()=>setMode(mode==='login'?'signup':'login');
+$('#aGoogle').onclick=google;$('#aForgot').onclick=forgot;
 $('#fAdd').onclick=addFriend;
 $('#gBack').onclick=leave;
 $('#again').onclick=()=>G.mode==='ai'?startAI(G.me):rematch();
