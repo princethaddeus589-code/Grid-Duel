@@ -1,4 +1,4 @@
-const C='ttt-v1';
+const C='ttt-v2';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','logo.jpeg','manifest.json'])));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{
@@ -10,3 +10,8 @@ self.addEventListener('fetch',e=>{
     ?fetch(e.request).then(save).catch(()=>caches.match(e.request).then(r=>r||caches.match('index.html')))
     :caches.match(e.request).then(r=>r||fetch(e.request).then(save)));
 });
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();const gid=e.notification.data&&e.notification.data.gid;
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
+    if(cs.length){cs[0].focus();cs[0].postMessage({gid});return}
+    return clients.openWindow('./?game='+gid)}))});
