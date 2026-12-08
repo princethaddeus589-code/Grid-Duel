@@ -137,18 +137,14 @@ input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);bord
 <div id="toast" role="status"></div>
 
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",
-  authDomain: "grid-duel-hub.firebaseapp.com",
-  projectId: "grid-duel-hub",
-  storageBucket: "grid-duel-hub.firebasestorage.app",
-  messagingSenderId: "1023911057758",
-  appId: "1:1023911057758:web:35a7da861af3a767cc97cf"
-};
+/* ===== 1. PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps > Web) ===== */
+const CONFIG={apiKey:"AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",authDomain:"grid-duel-hub.firebaseapp.com",projectId:"grid-duel-hub",storageBucket:"grid-duel-hub.firebasestorage.app",messagingSenderId:"1023911057758",appId:"1:1023911057758:web:35a7da861af3a767cc97cf"};
+/* ========================================================================================================= */
+
 const $=s=>document.querySelector(s);
 const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
-let fb=null,user=null,uname=null,G=null,pending=null,mode='login';
+let fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login';
 
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='friends')loadFriends();if(id==='history')renderHist()}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
@@ -167,7 +163,7 @@ async function initFB(){
     fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
     au.getRedirectResult(fb.auth).catch(()=>{});
     au.onAuthStateChanged(fb.auth,onAuth);
-  }catch(e){fb=null;ui()}
+  }catch(e){fb=null;fbErr=e.code||e.message||'unknown';ui()}
 }
 async function onAuth(u){
   user=u;if(!u)uname=null;
@@ -196,7 +192,7 @@ async function saveName(n){
   b.set(fs.doc(db,'usernames',n),{uid:id});b.set(fs.doc(db,'users',id),{username:n});
   await b.commit();uname=n;ui();return true}
 async function submitAuth(){
-  if(!fb)return toast('Connect to the internet to use accounts.');
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
   const {au,fs,db,auth}=fb,email=$('#email').value.trim(),pass=$('#pass').value,n=$('#uName').value.trim().toLowerCase();
   try{
     if(mode==='name'){if(await saveName(n)){setMode('login');show('splash')}return}
@@ -210,7 +206,7 @@ async function submitAuth(){
   }catch(e){toast(erm(e))}finally{busy=false}
 }
 async function google(){
-  if(!fb)return toast('Connect to the internet to use accounts.');
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
   const p=new fb.au.GoogleAuthProvider();
   try{await fb.au.signInWithPopup(fb.auth,p)}
   catch(e){
