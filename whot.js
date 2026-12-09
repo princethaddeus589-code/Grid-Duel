@@ -18,7 +18,7 @@ function newState(np,lv){
   for(r=0;r<6;r++)pl.forEach(function(p){p.hand.push(d.pop())});
   var j=0;while(SPECIAL.indexOf(d[j].n)>=0)j++;
   var first=d.splice(j,1)[0];
-  return{pl:pl,draw:d,disc:[first],turn:0,pend:{n:0,t:0},want:null,over:null,msg:'Your turn. Match the shape or the number.',lv:lv}}
+  return{pl:pl,draw:d,disc:[first],turn:0,pend:{n:0,t:0},want:null,over:null,msg:'Your turn. Match the shape or the number.',lv:lv,id:Date.now()}}
 function top(S){return S.disc[S.disc.length-1]}
 function can(S,c){
   if(S.pend.n>0)return c.n===S.pend.t;
@@ -149,7 +149,9 @@ function start(stage,lv,saved,api){
     if(!alive())return;
     draw();api.save(S);
     if(S.over!=null){
-      api.finish(S.over===0?'win':'loss','Whot ('+S.lv+'): '+(S.over===0?'You won':S.pl[S.over].name+' won'));return}
+      api.finish(S.over===0?'win':'loss','Whot ('+S.lv+'): '+(S.over===0?'You won':S.pl[S.over].name+' won'),S.id);
+      var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;S=newState(S.pl.length,lv);api.save(S);build();loop()}}
+      return}
     if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},1000)}}
   function aiGo(){
     var a=aiAct(S,S.lv);
