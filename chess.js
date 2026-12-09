@@ -179,19 +179,21 @@ function capt(b){
 
 function start(stage,lv,saved,api){
   var gen=++GEN,alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='chess'};
-  var G=saved||null,sel=null,tg=[],busy=false;
+  var G=saved||null,sel=null,tg=[],busy=false,dT=null;
   css('chess-css',CSS);
   if(G){G.lv=lv;ui()}else menu();
 
   function menu(){
     stage.innerHTML='<p class="cm">Play as</p><div class="cmrow"><button class="cb1" data-s="w">White</button><button class="cb1" data-s="b">Black</button></div>';
     [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){newGame(b.dataset.s)}})}
-  function newGame(side){G={S:initial(),side:side,hist:[],last:null,over:null,lv:lv};sel=null;tg=[];busy=false;ui();api.save(G)}
+  function newGame(side){clearTimeout(dT);G={S:initial(),side:side,hist:[],last:null,over:null,lv:lv,id:Date.now()};sel=null;tg=[];busy=false;ui();api.save(G)}
   function ui(){
-    stage.innerHTML='<div class="cinfo" id="ct"></div><div class="cwrap"><div class="cboard" id="cbd"></div></div><div class="cinfo" id="cbm"></div><p class="cstat" id="cst"></p><div class="cbtn"><button id="cu">Undo</button><button id="cn">New game</button></div>';
+    stage.innerHTML='<div class="cinfo" id="ct"></div><div class="cwrap"><div class="cboard" id="cbd"></div></div><div class="cinfo" id="cbm"></div><p class="cstat" id="cst"></p><div class="cbtn"><button id="cu">Undo</button><button id="cn">New game</button><button id="cr" hidden>Rematch</button></div>';
     stage.querySelector('#cu').onclick=undo;stage.querySelector('#cn').onclick=function(){busy=false;menu()};
+    stage.querySelector('#cr').onclick=function(){busy=false;newGame(G.side==='w'?'b':'w')};
     draw();
-    if(!G.over&&G.S.t!==G.side&&!busy)aiMove()}
+    if(!G.over&&G.S.t!==G.side&&!busy)aiMove();
+    if(G.over&&G.over!=='mate')drawNext()}
   function draw(){
     var S=G.S,b=S.b,flip=G.side==='b',bd=stage.querySelector('#cbd');if(!bd)return;
     var ck=inCheck(S)?kingSq(b,S.t):-1,h='';
@@ -209,8 +211,9 @@ function start(stage,lv,saved,api){
     var cp=capt(b),me=G.side==='w',mine=me?cp.byW:cp.byB,theirs=me?cp.byB:cp.byW,lead=me?cp.adv:-cp.adv;
     stage.querySelector('#ct').innerHTML='<span>Computer · '+G.lv+'</span><span class="cp">'+theirs+'</span>'+(lead<0?'<span>+'+(-lead)+'</span>':'');
     stage.querySelector('#cbm').innerHTML='<span>You</span><span class="cp">'+mine+'</span>'+(lead>0?'<span>+'+lead+'</span>':'');
+    var cr=stage.querySelector('#cr');if(cr)cr.hidden=G.over!=='mate';
     var st=stage.querySelector('#cst'),o=G.over;
-    st.textContent=o?(o==='mate'?(S.t===G.side?'Checkmate. Computer wins.':'Checkmate! You win!'):'Draw ('+({stalemate:'stalemate',fifty:'50-move rule',insuff:'not enough pieces',rep:'repetition'}[o])+')'):
+    st.textContent=o?(o==='mate'?(S.t===G.side?'Checkmate. Computer wins.':'Checkmate! You win!'):'Draw ('+({stalemate:'stalemate',fifty:'50-move rule',insuff:'not enough pieces',rep:'repetition'}[o])+'). New game starting…'):
       (S.t!==G.side?'Computer is thinking…':(inCheck(S)?'Check! Your move':'Your move'))}
   function tap(i){
     if(G.over||busy||G.S.t!==G.side)return;
@@ -225,6 +228,7 @@ function start(stage,lv,saved,api){
     o.innerHTML='<div>'+['q','r','b','n'].map(function(x){return'<button data-p="'+x+'">'+GL[x]+'</button>'}).join('')+'</div>';
     [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(ms.filter(function(m){return m.pr===b.dataset.p})[0])}});
     stage.appendChild(o)}
+  function drawNext(){clearTimeout(dT);var g=G;dT=setTimeout(function(){if(alive()&&G===g&&G.over&&G.over!=='mate')newGame(G.side==='w'?'b':'w')},3500)}
   function key(S){return S.b.join('')+S.t+S.c+S.e}
   function play(m){
     G.hist.push({S:G.S,last:G.last});if(G.hist.length>40)G.hist.shift();
@@ -232,7 +236,7 @@ function start(stage,lv,saved,api){
     var o=status(G.S);
     if(!o){var k=key(G.S),n=0;G.hist.forEach(function(x){if(key(x.S)===k)n++});if(n>=2)o='rep'}
     G.over=o;draw();api.save(G);
-    if(o){api.finish(o==='mate'?(G.S.t===G.side?'loss':'win'):'draw','Chess ('+G.lv+'): '+(o==='mate'?(G.S.t===G.side?'Lost to the computer':'Won by checkmate'):'Draw'));return}
+    if(o){api.finish(o==='mate'?(G.S.t===G.side?'loss':'win'):'draw','Chess ('+G.lv+'): '+(o==='mate'?(G.S.t===G.side?'Lost to the computer':'Won by checkmate'):'Draw'),G.id);if(o!=='mate')drawNext();return}
     if(G.S.t!==G.side)aiMove()}
   function aiMove(){
     busy=true;var st=stage.querySelector('#cst');if(st)st.textContent='Computer is thinking…';
