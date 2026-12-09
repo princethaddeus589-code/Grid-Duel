@@ -16,7 +16,7 @@ var ab=function(c,rel){return(START[c]+rel)%52};
 /* ---------- engine ---------- */
 function newState(n,lv){
   var tk=[];for(var c=0;c<4;c++)tk.push([-1,-1,-1,-1]);
-  return{n:n,act:ACT[n],tk:tk,turn:HUMAN,dice:0,ph:'roll',msg:'',win:null,lv:lv}}
+  return{n:n,act:ACT[n],tk:tk,turn:HUMAN,dice:0,ph:'roll',msg:'',win:null,lv:lv,id:Date.now()}}
 function legalMoves(S){
   var out=[],r=S.tk[S.turn];
   for(var k=0;k<4;k++){if(r[k]===-1){if(S.dice===6)out.push(k)}else if(r[k]+S.dice<=56)out.push(k)}
@@ -142,7 +142,9 @@ function start(stage,lv,saved,api){
     chips();place();
     if(S.win!=null){
       say(S.win===HUMAN?'You win! All four tokens are home.':NAMES[S.win]+' wins.');
-      api.finish(S.win===HUMAN?'win':'loss','Ludo ('+S.lv+'): '+(S.win===HUMAN?'You won':NAMES[S.win]+' won'));return}
+      api.finish(S.win===HUMAN?'win':'loss','Ludo ('+S.lv+'): '+(S.win===HUMAN?'You won':NAMES[S.win]+' won'),S.id);
+      var nb=stage.querySelector('#ln');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;S=newState(S.n,lv);api.save(S);build();loop()}}
+      return}
     var d=stage.querySelector('#ld');if(d)d.disabled=S.turn!==HUMAN;
     if(S.turn===HUMAN){say(S.msg||'Your turn. Tap the dice.')}
     else{say(S.msg||NAMES[S.turn]+' is rolling…');setTimeout(function(){if(alive())roll()},800)}}
