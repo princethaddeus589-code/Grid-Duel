@@ -233,11 +233,11 @@ async function initFB(){
 }
 async function onAuth(u){
   user=u;
-  if(!u){uname=null;stopListen();games={};noAuth();ui();return}
+  if(!u){uname=null;stopListen();stopSession();games={};noAuth();ui();return}
   try{const d=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',u.uid));
     if(d.exists()){uname=d.data().username;if($('#auth').classList.contains('on'))show('splash')}
     else if(!busy)askName()}catch{}
-  syncHist();listenGames();doRestore();ui();
+  syncHist();listenGames();listenSession();doRestore();ui();
 }
 
 /* ===== Auth ===== */
@@ -321,8 +321,8 @@ function buildBoard(){const g=$('#grid');g.innerHTML='<b class="bar v1"></b><b c
   for(let i=0;i<9;i++){const c=document.createElement('button');c.className='cell';c.setAttribute('aria-label','Square '+(i+1));c.onclick=()=>play(i);g.append(c)}}
 function check(){const w=win(G.b);if(w){G.over=true;G.winner=G.b[w[0]]}else if(!G.b.includes('-')){G.over=true;G.winner='D'}}
 function msg(){
-  if(G.mode==='local')return G.over?(G.winner==='D'?"It's a draw":G.names[G.winner]+' wins!'):G.names[G.turn]+"'s turn ("+G.turn+')';
-  if(G.over)return G.winner==='D'?"It's a draw":G.winner===G.me?'You win!':(G.mode==='ai'?'Computer wins':G.oppName+' wins');
+  if(G.mode==='local')return G.over?(G.winner==='D'?"It's a draw. New round…":G.names[G.winner]+' wins!'):G.names[G.turn]+"'s turn ("+G.turn+')';
+  if(G.over)return G.winner==='D'?"It's a draw. New round…":G.winner===G.me?'You win!':(G.mode==='ai'?'Computer wins':G.oppName+' wins');
   return G.turn===G.me?'Your turn':(G.mode==='ai'?'Computer is thinking…':G.oppName+"'s turn")}
 function paint(){
   const w=win(G.b);
@@ -331,7 +331,7 @@ function paint(){
     c.classList.toggle('win',!!w&&w.includes(i));c.disabled=G.over||m!=='-'||(G.mode!=='local'&&G.turn!==G.me)});
   $('#stat').textContent=msg();
   $('#vs').textContent=G.mode==='local'?G.names.X+' (X) vs '+G.names.O+' (O)':'You are '+G.me+' · vs '+G.oppName;
-  $('#again').hidden=!G.over;persist()}
+  $('#again').hidden=!(G.over&&G.winner!=='D');persist();if(G.over&&G.winner==='D')autoNext()}
 function done(){
   if(G.mode==='local')return saveGame({id:G.id,mode:'local',label:G.winner==='D'?G.names.X+' and '+G.names.O+' drew':G.names[G.winner]+' beat '+G.names[G.winner==='X'?'O':'X'],result:G.winner==='D'?'draw':'win',opp:'',me:'',t:Date.now(),u:user?user.uid:''});
   saveGame({id:G.id,mode:G.mode,opp:G.oppName,me:G.me,result:G.winner==='D'?'draw':G.winner===G.me?'win':'loss',t:Date.now(),u:user?user.uid:''})}
@@ -342,7 +342,7 @@ function startAI(me){
 function startLocal(x,o){
   G={mode:'local',me:'X',names:{X:x,O:o},oppName:'',b:Array(9).fill('-'),turn:'X',over:false,id:'lc'+Date.now()};
   buildBoard();show('game');paint()}
-function aiTurn(){if(!G||G.over)return;const i=aiMove(G.b.slice(),G.ai);G.b[i]=G.ai;G.turn=G.me;check();paint();if(G.over)done()}
+function aiTurn(){if(!G||G.over||G.mode!=='ai'||G.turn!==G.ai)return;const i=aiMove(G.b.slice(),G.ai);G.b[i]=G.ai;G.turn=G.me;check();paint();if(G.over)done()}
 async function play(i){
   if(G.over||G.b[i]!=='-'||(G.mode!=='local'&&G.turn!==G.me))return;
   const mv=G.mode==='local'?G.turn:G.me;
@@ -374,24 +374,69 @@ function renderActive(){
     const m=myMark(g),opp=g.names[m==='X'?'O':'X'],mine=g.turn===m;
     A.append(row('vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)))});
   if(!A.children.length)A.append(row('No active games.'))}
-async function createGame(m){
+async function createGame(m,from){
   const {fs,db}=fb,me=uname||'player',o=m==='X'?'O':'X',p=pending;pending=null;
   const uids={[m]:user.uid,[o]:p.uid},names={[m]:me,[o]:p.name};
-  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,t:Date.now()});openGame(r.id)}
+  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:from||null,t:Date.now()});openGame(r.id)}
   catch{toast('Could not start the game')}}
 function openGame(id){
   if(G&&G.un)G.un();let first=true;
   const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
     const d=s.data();if(!d)return;const me=d.uids.X===user.uid?'X':'O';
-    G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
+    G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
     if(first){first=false;buildBoard();show('game')}
     paint();if(G.over)done()})}
 
 /* ===== Remember where the user was (survives refresh) ===== */
-function persist(){try{
-  const st={s:cur,p:pending};
+/* ===== Sync across devices (same account sees the same activity) ===== */
+const DEV=(()=>{try{let d=localStorage.getItem('gd_dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('gd_dev',d)}return d}catch{return'dev'}})();
+let applying=false,pushT=null,sUn=null,lastSeen=0,autoT=null,autoFor='';
+function snap(){
+  const st={s:cur==='auth'?'splash':cur==='level'?'games':cur,p:pending};
   if(cur==='game'&&G){if(G.mode!=='online'){const {un,...g}=G;st.ai=g}else st.og=G.gid}
-  localStorage.setItem('gd_state',JSON.stringify(st))}catch{}}
+  if(cur==='stagescr'){try{st.gm=JSON.parse(localStorage.getItem('gd_game')||'null')}catch{}}
+  return st}
+function persist(){try{
+  const str=JSON.stringify(snap());
+  if(str===localStorage.getItem('gd_state'))return;
+  localStorage.setItem('gd_state',str);
+  if(!applying){localStorage.setItem('gd_t',String(Date.now()));schedulePush()}
+}catch{}}
+function schedulePush(){if(!fb||!user)return;clearTimeout(pushT);pushT=setTimeout(pushState,700)}
+async function pushState(){
+  if(!fb||!user)return;const st=localStorage.getItem('gd_state');if(!st)return;
+  const t=+localStorage.getItem('gd_t')||Date.now();lastSeen=t;
+  try{await fb.fs.setDoc(fb.fs.doc(fb.db,'users',user.uid,'meta','session'),{dev:DEV,t,st})}catch{}}
+function stopSession(){if(sUn){sUn();sUn=null}}
+function listenSession(){
+  stopSession();const {fs,db}=fb;
+  sUn=fs.onSnapshot(fs.doc(db,'users',user.uid,'meta','session'),s=>{
+    if(!s.exists()){pushState();return}
+    const d=s.data();if(d.dev===DEV||d.t<=lastSeen)return;
+    if(d.t<=(+localStorage.getItem('gd_t')||0)){pushState();return}
+    lastSeen=d.t;applyRemote(d)},()=>{})}
+function applyRemote(d){
+  if(d.st===localStorage.getItem('gd_state'))return;
+  let sv;try{sv=JSON.parse(d.st)}catch{return}
+  applying=true;
+  try{clearTimeout(autoT);if(G&&G.un)G.un();G=null;GD.cur=null;$('#stage').innerHTML='';restoreFrom(sv)}catch{}
+  applying=false}
+function restoreFrom(sv){
+  if(sv.s==='game'&&sv.ai){G=sv.ai;if(G.lv)LV=G.lv;buildBoard();show('game');paint();if(G.mode==='ai'&&!G.over&&G.turn===G.ai)setTimeout(aiTurn,500)}
+  else if(sv.s==='game'&&sv.og)openGame(sv.og);
+  else if(sv.s==='stagescr'&&sv.gm){localStorage.setItem('gd_game',JSON.stringify(sv.gm));openStage(sv.gm.n,sv.gm.l,sv.gm.s)}
+  else if(sv.s==='setup'){pending=sv.p;show('setup')}
+  else if(['friends','history','mode','local','games'].includes(sv.s))show(sv.s);
+  else show('splash')}
+/* ===== Draw = new round automatically ===== */
+function autoNext(){
+  if(autoFor===G.id)return;autoFor=G.id;clearTimeout(autoT);const id=G.id;
+  autoT=setTimeout(()=>{
+    if(!G||G.id!==id||!G.over)return;
+    if(G.mode==='ai')startAI(G.me);
+    else if(G.mode==='local')startLocal(G.names.O,G.names.X);
+    else if(G.mode==='online'&&user&&G.xUid===user.uid){pending={uid:G.oppUid,name:G.oppName};createGame(G.me==='X'?'O':'X',G.gid)}
+  },2200)}
 function noAuth(){if(restore){restore=null;if(cur==='friends'||cur==='game'){G=null;show('splash')}}}
 function doRestore(){const r=restore;restore=null;if(!r)return;if(r.og)openGame(r.og);else if(r.f)loadFriends()}
 
@@ -405,6 +450,7 @@ function listenGames(){
       const id=ch.doc.id,d=ch.doc.data(),old=games[id];
       if(ch.type==='removed'){delete games[id];return}
       games[id]=d;if(first||d.over)return;
+      if(ch.type==='added'&&d.from&&d.by!==user.uid&&G&&G.gid===d.from){openGame(id);return}
       const m=myMark(d),opp=d.names[m==='X'?'O':'X'];
       if(ch.type==='added'&&d.by&&d.by!==user.uid)notify('New challenge',opp+' challenged you to a game.',id);
       else if(ch.type==='modified'&&old&&old.turn!==d.turn&&d.turn===m&&!(G&&G.gid===id))notify('Your turn','vs '+opp+': make your move.',id)});
@@ -448,8 +494,8 @@ function openStage(name,lv,saved){
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
   M.start(st,lv,saved,{
-    save:x=>{try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}},
-    finish:(res,label)=>{try{localStorage.removeItem('gd_game')}catch{}saveGame({id:'g'+Date.now(),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
+    save:x=>{try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
+    finish:(res,label,gid)=>{try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
 $('#sBack').onclick=()=>{GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.gid&&user)openGame(e.data.gid)});
