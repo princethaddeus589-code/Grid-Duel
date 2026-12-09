@@ -1,0 +1,176 @@
+/* Grid Duel - Whot. Rules: match shape or number. 1 Hold on, 2 Pick two, 5 Pick three (same number can be stacked),
+   8 Suspension, 14 General market, 20 Whot (choose a shape). First to empty their hand wins. Levels: easy / normal / hard. */
+(function(root){
+'use strict';
+var SHAPES=['circle','triangle','cross','square','star'];
+var NUMS={circle:[1,2,3,4,5,7,8,10,11,12,13,14],triangle:[1,2,3,4,5,7,8,10,11,12,13,14],cross:[1,2,3,5,7,10,11,13,14],square:[1,2,3,5,7,10,11,13,14],star:[1,2,3,4,5,7,8]};
+var SPECIAL=[1,2,5,8,14,20],SNAME={1:'Hold on',2:'Pick two',5:'Pick three',8:'Suspension',14:'General market',20:'Whot'};
+var COLOR={circle:'#c1272d',triangle:'#1f7a3a',cross:'#6a2c91',square:'#1b5fa8',star:'#e08a00'};
+var SVG={circle:'<circle cx="12" cy="12" r="9"/>',triangle:'<polygon points="12,3 22,21 2,21"/>',cross:'<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>',square:'<rect x="3" y="3" width="18" height="18" rx="1.5"/>',star:'<polygon points="12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9"/>'};
+
+/* ---------- engine ---------- */
+function deck(){var d=[];SHAPES.forEach(function(s){NUMS[s].forEach(function(n){d.push({s:s,n:n})})});for(var i=0;i<5;i++)d.push({s:'whot',n:20});return d}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
+function label(c){return c.n===20?'Whot 20':c.s+' '+c.n}
+function newState(np,lv){
+  var d=shuffle(deck()),pl=[],i,r;
+  for(i=0;i<np;i++)pl.push({name:i===0?'You':(np===2?'Computer':'Computer '+i),ai:i>0,hand:[]});
+  for(r=0;r<6;r++)pl.forEach(function(p){p.hand.push(d.pop())});
+  var j=0;while(SPECIAL.indexOf(d[j].n)>=0)j++;
+  var first=d.splice(j,1)[0];
+  return{pl:pl,draw:d,disc:[first],turn:0,pend:{n:0,t:0},want:null,over:null,msg:'Your turn. Match the shape or the number.',lv:lv}}
+function top(S){return S.disc[S.disc.length-1]}
+function can(S,c){
+  if(S.pend.n>0)return c.n===S.pend.t;
+  if(c.n===20)return true;
+  if(S.want)return c.s===S.want;
+  var t=top(S);return c.s===t.s||c.n===t.n}
+function take(S,p,n){
+  var g=0;
+  for(var i=0;i<n;i++){
+    if(!S.draw.length){if(S.disc.length<=1)break;var t=S.disc.pop();S.draw=shuffle(S.disc);S.disc=[t]}
+    p.hand.push(S.draw.pop());g++}
+  return g}
+function endIfEmpty(S){
+  if(S.over!=null||S.draw.length||S.disc.length>1)return false;
+  var best=0,bs=1e9;
+  S.pl.forEach(function(p,i){var sc=p.hand.length*1000+p.hand.reduce(function(a,c){return a+c.n},0);if(sc<bs){bs=sc;best=i}});
+  S.over=best;S.msg='The market is empty. '+S.pl[best].name+(best===0?' win':' wins')+' with the fewest cards.';return true}
+function adv(S,skip){S.turn=(S.turn+1+(skip?1:0))%S.pl.length}
+function play(S,idx,shape){
+  var p=S.pl[S.turn],c=p.hand.splice(idx,1)[0],again=false,skip=false;
+  S.disc.push(c);S.want=null;
+  S.msg=p.name+' played '+label(c)+(SNAME[c.n]?' - '+SNAME[c.n]+'!':'.');
+  if(c.n===1)again=true;
+  else if(c.n===2)S.pend={n:S.pend.n+2,t:2};
+  else if(c.n===5)S.pend={n:S.pend.n+3,t:5};
+  else if(c.n===8)skip=true;
+  else if(c.n===14){S.pl.forEach(function(o,i){if(i!==S.turn)take(S,o,1)});again=true}
+  else if(c.n===20){S.want=shape||SHAPES[Math.random()*5|0];S.msg+=' Shape: '+S.want+'.'}
+  if(endIfEmpty(S))return;
+  if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');return}
+  if(p.hand.length===1)S.msg+=' '+p.name+': last card!';
+  if(!again)adv(S,skip)}
+function market(S){
+  var p=S.pl[S.turn],n=S.pend.n||1,g=take(S,p,n);
+  S.msg=p.name+' picked '+g+' card'+(g===1?'':'s')+'.';S.pend={n:0,t:0};if(endIfEmpty(S))return;adv(S,false)}
+function bestShape(hand,skipIdx){
+  var cnt={};hand.forEach(function(c,i){if(i!==skipIdx&&c.s!=='whot')cnt[c.s]=(cnt[c.s]||0)+1});
+  var best=null,bn=0;Object.keys(cnt).forEach(function(s){if(cnt[s]>bn){bn=cnt[s];best=s}});
+  return best||SHAPES[Math.random()*5|0]}
+function aiAct(S,lv){
+  var p=S.pl[S.turn],opts=[];
+  p.hand.forEach(function(c,i){if(can(S,c))opts.push({c:c,i:i})});
+  if(!opts.length)return{draw:1};
+  if(lv==='easy'){
+    if(!S.pend.n&&Math.random()<0.2)return{draw:1};
+    var o=opts[Math.random()*opts.length|0];return{idx:o.i,shape:SHAPES[Math.random()*5|0]}}
+  var minOpp=99;S.pl.forEach(function(q,i){if(i!==S.turn&&q.hand.length<minOpp)minOpp=q.hand.length});
+  var best=-1e9,pick=null;
+  opts.forEach(function(o){
+    var c=o.c,s=Math.random();
+    s+=c.n===20?-30:c.n/3;
+    if([1,2,5,8,14].indexOf(c.n)>=0)s+=lv==='hard'?(minOpp<=3?14:4):6;
+    var same=0;p.hand.forEach(function(x,i){if(i!==o.i&&x.s===c.s)same++});
+    s+=same*(lv==='hard'?2:1);
+    if(c.n===20&&(p.hand.length<=2||opts.length===1))s+=40;
+    if(S.pend.n>0)s+=20;
+    if(lv==='hard'&&c.n===14&&p.hand.length<=3)s+=8;
+    if(s>best){best=s;pick=o}});
+  return{idx:pick.i,shape:bestShape(p.hand,pick.i)}}
+
+/* ---------- UI ---------- */
+var GEN=0;
+function css(id,t){if(typeof document==='undefined'||document.getElementById(id))return;var s=document.createElement('style');s.id=id;s.textContent=t;document.head.appendChild(s)}
+var CSS='.wmenu{margin:0;font-weight:600;font-size:1.2rem}.wrow{display:flex;gap:10px;width:100%}'
++'.wt{width:100%;display:flex;flex-direction:column;gap:14px;align-items:center}'
++'.wseats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}'
++'.wseat{background:#fff;border:3px solid #111;border-radius:12px;padding:6px 10px;font-weight:600;font-size:.95rem;min-width:88px;text-align:center;opacity:.75}'
++'.wseat.on{opacity:1;background:#ffb319;box-shadow:0 4px 0 #111}'
++'.wseat small{display:block;font-weight:400}'
++'.wmid{display:flex;gap:22px;align-items:center;justify-content:center}'
++'.wc{width:66px;height:96px;border-radius:10px;background:#fff7ea;border:3px solid #a4161a;position:relative;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.35);font-family:inherit;padding:0;color:#a4161a}'
++'.wc .n{position:absolute;font-weight:700;font-size:15px;line-height:1}.wc .n1{top:4px;left:6px}.wc .n2{bottom:4px;right:6px;transform:rotate(180deg)}'
++'.wc svg{position:absolute;left:50%;top:50%;width:36px;height:36px;transform:translate(-50%,-50%)}'
++'.wc.whot{background:#a4161a;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;letter-spacing:1px}'
++'.wc.whot .n{color:#fff}'
++'.wc.back{background:repeating-linear-gradient(45deg,#a4161a 0 8px,#8b1015 8px 16px);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer}'
++'.wc.back.ok{animation:wpulse .7s ease-in-out infinite alternate}'
++'@keyframes wpulse{from{box-shadow:0 3px 0 rgba(0,0,0,.35)}to{box-shadow:0 3px 0 rgba(0,0,0,.35),0 0 0 6px rgba(255,179,25,.9)}}'
++'.whand{display:flex;gap:8px;overflow-x:auto;padding:16px 10px 12px;width:100%;scroll-snap-type:x proximity;align-items:flex-end}'
++'.whand .wc{cursor:pointer;scroll-snap-align:center}.whand .wc.dim{opacity:.45;cursor:default}.whand .wc.ok{transform:translateY(-10px);box-shadow:0 8px 0 rgba(0,0,0,.25)}'
++'.wmsg{margin:0;font-weight:600;text-align:center;min-height:2.6em;font-size:1.05rem}'
++'.wbadge{font-weight:600;font-size:.9rem;background:#111;color:#fff;border-radius:10px;padding:3px 10px;display:flex;align-items:center;gap:6px}'
++'.wbadge svg{width:16px;height:16px}'
++'.wshape{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:8}'
++'.wshape div{background:#fff;border:4px solid #111;border-radius:16px;padding:14px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:320px}'
++'.wshape p{width:100%;margin:0 0 4px;text-align:center;font-weight:700}'
++'.wshape button{width:54px;height:54px;border-radius:12px;border:3px solid #111;background:#fff7ea;cursor:pointer;padding:8px}'
++'.wnew{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:3px solid #111;background:#fff;cursor:pointer}';
+
+function svg(s,fill){return'<svg viewBox="0 0 24 24" fill="'+(fill||COLOR[s])+'">'+SVG[s]+'</svg>'}
+function cardHTML(c){
+  if(c.s==='whot')return'<span class="n n1">20</span>WHOT<span class="n n2">20</span>';
+  return'<span class="n n1">'+c.n+'</span>'+svg(c.s)+'<span class="n n2">'+c.n+'</span>'}
+
+function start(stage,lv,saved,api){
+  var gen=++GEN,alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='whot'};
+  var S=saved||null,busy=false;
+  css('whot-css',CSS);
+  if(S){S.lv=lv;build();loop()}else menu();
+
+  function menu(){
+    stage.innerHTML='<p class="wmenu">How many opponents?</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
+    [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){S=newState(+b.dataset.n,lv);api.save(S);build();loop()}})}
+  function build(){
+    stage.innerHTML='<div class="wt"><div class="wseats" id="ws"></div><div class="wmid"><button class="wc back" id="wm" aria-label="Pick from market"></button><div class="wc" id="wd"></div></div><div class="wbadge" id="wb" hidden></div><p class="wmsg" id="wg"></p><div class="whand" id="wh"></div><button class="wnew" id="wn">New game</button></div>';
+    stage.querySelector('#wm').onclick=humanMarket;
+    stage.querySelector('#wn').onclick=function(){busy=false;S=null;menu()};
+    draw()}
+  function draw(){
+    var $=function(i){return stage.querySelector(i)};if(!$('#ws'))return;
+    var me=S.turn===0&&S.over==null;
+    $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+p.name+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
+    var t=top(S),d=$('#wd');d.className='wc'+(t.s==='whot'?' whot':'');d.innerHTML=cardHTML(t);
+    var m=$('#wm');m.innerHTML='MARKET<br>'+S.draw.length;m.className='wc back'+(me?' ok':'');
+    var b=$('#wb'),bt='';
+    if(S.pend.n>0)bt='Pending: pick '+S.pend.n+' (or stack a '+S.pend.t+')';
+    else if(S.want)bt='Shape wanted: '+svg(S.want,'#fff');
+    b.hidden=!bt;b.innerHTML=bt;
+    $('#wg').textContent=S.msg||'';
+    var idx=S.pl[0].hand.map(function(c,i){return{c:c,i:i}});
+    idx.sort(function(a,b2){return a.c.s===b2.c.s?a.c.n-b2.c.n:(a.c.s<b2.c.s?-1:1)});
+    var h=$('#wh');h.innerHTML='';
+    idx.forEach(function(o){
+      var ok=me&&can(S,o.c),el=document.createElement('button');
+      el.className='wc'+(o.c.s==='whot'?' whot':'')+(ok?' ok':' dim');el.innerHTML=cardHTML(o.c);
+      el.onclick=function(){humanPlay(o.i)};h.appendChild(el)})}
+  function loop(){
+    if(!alive())return;
+    draw();api.save(S);
+    if(S.over!=null){
+      api.finish(S.over===0?'win':'loss','Whot ('+S.lv+'): '+(S.over===0?'You won':S.pl[S.over].name+' won'));return}
+    if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},1000)}}
+  function aiGo(){
+    var a=aiAct(S,S.lv);
+    if(a.draw)market(S);else play(S,a.idx,a.shape);
+    loop()}
+  function humanPlay(i){
+    if(busy||S.over!=null||S.turn!==0)return;
+    var c=S.pl[0].hand[i];if(!c||!can(S,c))return;
+    if(c.n===20)return askShape(i);
+    play(S,i);loop()}
+  function humanMarket(){
+    if(busy||S.over!=null||S.turn!==0)return;
+    market(S);loop()}
+  function askShape(i){
+    var o=document.createElement('div');o.className='wshape';
+    o.innerHTML='<div><p>Choose a shape</p>'+SHAPES.map(function(s){return'<button data-s="'+s+'" aria-label="'+s+'">'+svg(s)+'</button>'}).join('')+'</div>';
+    [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(S,i,b.dataset.s);loop()}});
+    stage.appendChild(o)}
+}
+
+var API={title:'Whot',start:start,E:{newState:newState,can:can,play:play,market:market,aiAct:aiAct,top:top}};
+if(root.GD)root.GD.mods.whot=API;
+if(typeof module!=='undefined')module.exports=API;
+})(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f68b1e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Grid Duel</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--o:#f68b1e;--c:#17c4f0;--y:#ffb319;--r:#f0452b;--ink:#0b1114;--rust:#a8412a}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Fredoka,"Nunito","Segoe UI",system-ui,sans-serif;color:var(--ink);background:repeating-linear-gradient(0deg,#f8f7f4 0 70px,#e6e3dd 70px 72px);-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+.screen{display:none;min-height:100dvh;flex-direction:column;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 22px) 20px calc(env(safe-area-inset-bottom,0px) + 28px);max-width:460px;margin:0 auto;position:relative}
+.screen.on{display:flex}
+h2{margin:6px 0 0;font-size:2rem;font-weight:700;text-align:center}
+h3{align-self:flex-start;margin:10px 0 0}
+p{margin:0}
+.btn{font:inherit;font-weight:600;font-size:1.2rem;width:100%;padding:14px;color:var(--ink);background:var(--o);border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+.btn.c{background:var(--c)}.btn.y{background:var(--y)}.btn.w{background:#fff}
+.btn.sm{width:auto;padding:8px 16px;font-size:1rem;box-shadow:0 4px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--r);outline-offset:3px}
+.back{align-self:flex-start;font:inherit;font-weight:600;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 14px;cursor:pointer}
+.card{width:100%;background:#fff;border:4px solid var(--ink);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 0 var(--ink)}
+input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);border-radius:12px}
+.add{display:flex;gap:10px}
+.link{background:none;border:0;font:inherit;text-decoration:underline;cursor:pointer;color:var(--ink)}
+.list{width:100%;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 12px}
+.row small{color:#555}
+/* splash */
+#splash{justify-content:center;overflow:hidden}
+.logo{position:relative;z-index:1;width:min(78vw,340px);mix-blend-mode:multiply;animation:pop .9s cubic-bezier(.3,1.6,.5,1) both,float 4s ease-in-out .9s infinite}
+#hello{position:relative;z-index:1;font-weight:600;animation:up .6s .6s both}
+.btns{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;gap:16px;animation:up .6s .7s both}
+.g{position:absolute;z-index:0;font-weight:700;font-size:3.4rem;-webkit-text-stroke:3px var(--ink);animation:spin 10s linear infinite;pointer-events:none}
+@keyframes pop{from{transform:scale(.2) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes float{50%{transform:translateY(-10px) rotate(1.5deg)}}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes mark{from{transform:scale(0) rotate(-40deg)}}
+@keyframes glow{to{background:rgba(246,139,30,.55)}}
+/* pick */
+.pick{display:flex;gap:16px;width:100%}
+.tile{flex:1;aspect-ratio:1;background:#fff;border:4px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);cursor:pointer;display:grid;place-items:center}
+.tile:active{transform:translateY(5px);box-shadow:none}
+/* board */
+.board{width:min(88vw,380px);aspect-ratio:1;background:#fff;border-radius:24px;padding:5.5%;box-shadow:0 0 0 5px #fff,0 0 0 7px #d9d5cd,0 20px 36px rgba(0,0,0,.22)}
+.grid{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.bar{position:absolute;background:var(--ink);border-radius:99px;pointer-events:none}
+.v1,.v2{top:0;bottom:0;width:3.4%;transform:translateX(-50%)}.v1{left:33.33%}.v2{left:66.66%}
+.h1,.h2{left:0;right:0;height:3.4%;transform:translateY(-50%)}.h1{top:33.33%}.h2{top:66.66%}
+.cell{position:relative;z-index:1;background:none;border:0;display:grid;place-items:center;cursor:pointer;border-radius:16px;color:inherit}
+.cell:disabled{cursor:default}
+.cell.win{animation:glow .6s ease-in-out infinite alternate;background:rgba(246,139,30,.3)}
+.x,.o{display:block;width:62%;height:62%}
+.cell i{animation:mark .3s cubic-bezier(.3,1.6,.5,1)}
+.x{position:relative}
+.x::before,.x::after{content:"";position:absolute;left:50%;top:50%;width:115%;height:17%;background:var(--ink);border-radius:99px;transform:translate(-50%,-50%) rotate(45deg)}
+.x::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.o{border-radius:50%;background:radial-gradient(circle,#fff 0 45%,var(--rust) 46%)}
+#stat{min-height:2.4rem}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#banner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);width:min(92vw,440px);display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:16px;z-index:10;animation:drop .35s cubic-bezier(.3,1.4,.5,1)}
+@keyframes drop{from{transform:translate(-50%,-120%)}}
+@keyframes pulse{50%{box-shadow:0 6px 0 var(--ink),0 0 0 8px rgba(23,196,240,.45)}}
+#bOn.has{animation:pulse 1.4s infinite}
+.hub{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%}
+.gc{font:inherit;font-weight:700;font-size:1.15rem;aspect-ratio:1;border:4px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
+.gc:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+.gc b{font-size:3rem;line-height:1;font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}
+.gc[data-g=ttt]{background:var(--o)}.gc[data-g=chess]{background:#fff}.gc[data-g=ludo]{background:var(--c)}.gc[data-g=whot]{background:var(--y)}
+.btn small{font-weight:400;font-size:.85rem}
+.sbar{display:flex;align-items:center;gap:12px;width:100%}.sbar b{font-size:1.2rem}
+#stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
+body.pro{background:#262421;color:#e8e6e3}
+body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<div id="splash" class="screen on">
+  <span class="g" style="left:6%;top:8%;color:var(--y)">X</span>
+  <span class="g" style="right:7%;top:12%;color:var(--r)">O</span>
+  <span class="g" style="left:8%;bottom:10%;color:var(--r)">O</span>
+  <span class="g" style="right:6%;bottom:8%;color:var(--y)">X</span>
+  <img class="logo" src="logo.png" alt="Grid Duel">
+  <p id="hello"></p>
+  <div class="btns">
+    <button class="btn" id="bAI">Play vs computer</button>
+    <button class="btn c" id="bOn">Play with friends</button>
+    <button class="btn y" id="bHist">Game history</button>
+    <button class="btn w" id="bAuth">Log in / Sign up</button>
+  </div>
+</div>
+
+<div id="setup" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2>Choose your side</h2>
+  <p>X always goes first.</p>
+  <div class="pick">
+    <button class="tile" data-m="X" aria-label="Play as X"><i class="x"></i></button>
+    <button class="tile" data-m="O" aria-label="Play as O"><i class="o"></i></button>
+  </div>
+</div>
+
+<div id="games" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2>Choose a game</h2>
+  <div class="hub">
+    <button class="gc" data-g="ttt"><b>X O</b><span>Grid Duel</span></button>
+    <button class="gc" data-g="chess"><b>♞︎</b><span>Chess</span></button>
+    <button class="gc" data-g="ludo"><b>⚃</b><span>Ludo</span></button>
+    <button class="gc" data-g="whot"><b>★</b><span>Whot</span></button>
+  </div>
+  <p>Every game has three levels: Easy, Normal and Hard.</p>
+</div>
+
+<div id="level" class="screen">
+  <button class="back" data-go="games">‹ Back</button>
+  <h2 id="lvT">Grid Duel</h2>
+  <p>Choose the difficulty</p>
+  <button class="btn c" data-lv="easy">Easy<br><small>Relaxed. The computer makes mistakes.</small></button>
+  <button class="btn y" data-lv="normal">Normal<br><small>A fair match.</small></button>
+  <button class="btn" data-lv="hard">Hard<br><small>No mercy.</small></button>
+</div>
+
+<div id="stagescr" class="screen">
+  <div class="sbar"><button class="back" id="sBack">‹ Back</button><b id="sTitle"></b></div>
+  <div id="stage"></div>
+</div>
+
+<div id="mode" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2>Play with friends</h2>
+  <button class="btn c" id="mLocal">On this phone<br><small>Pass the phone. Works offline.</small></button>
+  <button class="btn" id="mOnline">Online<br><small>Challenge a friend by username. Needs internet.</small></button>
+</div>
+
+<div id="local" class="screen">
+  <button class="back" data-go="mode">‹ Back</button>
+  <h2>Who is playing?</h2>
+  <p>Take turns on the same phone. X goes first.</p>
+  <div class="card">
+    <input id="nX" placeholder="Player 1 (X)" maxlength="14" autocomplete="off">
+    <input id="nO" placeholder="Player 2 (O)" maxlength="14" autocomplete="off">
+    <button class="btn" id="lGo">Start game</button>
+  </div>
+</div>
+
+<div id="game" class="screen">
+  <button class="back" id="gBack">‹ Back</button>
+  <h2 id="stat"></h2>
+  <p id="vs"></p>
+  <div class="board"><div class="grid" id="grid"></div></div>
+  <button class="btn" id="again" hidden>Rematch</button>
+</div>
+
+<div id="auth" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2 id="aT">Log in</h2>
+  <div class="card">
+    <input id="uName" placeholder="Username" autocomplete="username" hidden>
+    <input id="email" type="email" placeholder="Email" autocomplete="email">
+    <input id="pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+    <button class="btn" id="aGo">Log in</button>
+    <button class="link" id="aForgot">Forgot password?</button>
+    <p id="aOr" style="text-align:center;color:#555">or</p>
+    <button class="btn w" id="aGoogle">Continue with Google</button>
+    <button class="link" id="aSw">New here? Create an account</button>
+  </div>
+</div>
+
+<div id="friends" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2>Friends</h2>
+  <button class="btn c sm" id="nBtn" hidden>Turn on notifications</button>
+  <div class="card"><div class="add"><input id="fName" placeholder="Friend's username"><button class="btn c sm" id="fAdd">Add</button></div></div>
+  <h3>Your friends</h3><div class="list" id="fList"></div>
+  <h3>Active games</h3><div class="list" id="gList"></div>
+</div>
+
+<div id="history" class="screen">
+  <button class="back" data-go="splash">‹ Back</button>
+  <h2>Game history</h2>
+  <div class="list" id="hList"></div>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="banner" hidden><span id="bTxt"></span><button class="btn y sm" id="bOpen">Open</button></div>
+
+<script>window.GD={mods:{},cur:null}</script>
+<script src="chess.js"></script>
+<script src="ludo.js"></script>
+<script src="whot.js"></script>
+<script>
+/* ===== 1. PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps > Web) ===== */
+const CONFIG={apiKey:"AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",authDomain:"grid-duel-hub.firebaseapp.com",projectId:"grid-duel-hub",storageBucket:"grid-duel-hub.firebasestorage.app",messagingSenderId:"1023911057758",appId:"1:1023911057758:web:35a7da861af3a767cc97cf"};
+/* ========================================================================================================= */
+
+const $=s=>document.querySelector(s);
+const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
+let LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
+
+function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+function row(t,b,fn,sub){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=t;r.append(s);
+  if(b){const x=document.createElement('button');x.className='btn y sm';x.textContent=b;x.onclick=fn;r.append(x)}
+  else if(sub){const m=document.createElement('small');m.textContent=sub;r.append(m)}return r}
+function ui(){$('#hello').textContent=(user?'Signed in as '+(uname||user.email):'Playing as guest')+(navigator.onLine?'':' (offline)');
+  $('#bAuth').textContent=user?'Sign out':'Log in / Sign up';
+  const n=Object.values(games).filter(g=>!g.over&&g.turn===myMark(g)).length;
+  $('#bOn').textContent='Play with friends'+(n?' ('+n+')':'');$('#bOn').classList.toggle('has',n>0)}
+
+/* ===== Firebase (loaded lazily so the game still works offline) ===== */
+async function initFB(){
+  try{
+    const B='https://www.gstatic.com/firebasejs/10.12.2/';
+    const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+    const app=a.initializeApp(CONFIG);
+    fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
+    au.getRedirectResult(fb.auth).catch(()=>{});
+    au.onAuthStateChanged(fb.auth,onAuth);
+  }catch(e){fb=null;fbErr=e.code||e.message||'unknown';noAuth();ui()}
+}
+async function onAuth(u){
+  user=u;
+  if(!u){uname=null;stopListen();games={};noAuth();ui();return}
+  try{const d=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',u.uid));
+    if(d.exists()){uname=d.data().username;if($('#auth').classList.contains('on'))show('splash')}
+    else if(!busy)askName()}catch{}
+  syncHist();listenGames();doRestore();ui();
+}
+
+/* ===== Auth ===== */
+let busy=false;
+const erm=e=>(e.code||'Something went wrong').replace('auth/','').replace(/-/g,' ');
+function setMode(m){mode=m;const n=m==='name',l=m==='login';
+  $('#aT').textContent=n?'Choose a username':l?'Log in':'Create account';
+  $('#aGo').textContent=n?'Continue':l?'Log in':'Sign up';
+  $('#uName').hidden=l;$('#email').hidden=n;$('#pass').hidden=n;
+  $('#aGoogle').hidden=n;$('#aOr').hidden=n;$('#aForgot').hidden=!l;$('#aSw').hidden=n;
+  $('#aSw').textContent=l?'New here? Create an account':'Have an account? Log in'}
+function askName(){setMode('name');show('auth')}
+async function saveName(n){
+  const {fs,db,auth}=fb;
+  if(!/^[a-z0-9_]{3,15}$/.test(n)){toast('Username: 3-15 letters, numbers or _');return false}
+  if((await fs.getDoc(fs.doc(db,'usernames',n))).exists()){toast('That username is taken');return false}
+  const id=auth.currentUser.uid,b=fs.writeBatch(db);
+  b.set(fs.doc(db,'usernames',n),{uid:id});b.set(fs.doc(db,'users',id),{username:n});
+  await b.commit();uname=n;ui();return true}
+async function submitAuth(){
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
+  const {au,fs,db,auth}=fb,email=$('#email').value.trim(),pass=$('#pass').value,n=$('#uName').value.trim().toLowerCase();
+  try{
+    if(mode==='name'){if(await saveName(n)){setMode('login');show('splash')}return}
+    if(mode==='signup'){
+      if(!/^[a-z0-9_]{3,15}$/.test(n))return toast('Username: 3-15 letters, numbers or _');
+      if((await fs.getDoc(fs.doc(db,'usernames',n))).exists())return toast('That username is taken');
+      busy=true;await au.createUserWithEmailAndPassword(auth,email,pass);
+      if(!(await saveName(n))){setMode('name');return}
+    }else await au.signInWithEmailAndPassword(auth,email,pass);
+    show('splash');
+  }catch(e){toast(erm(e))}finally{busy=false}
+}
+async function google(){
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
+  const p=new fb.au.GoogleAuthProvider();
+  try{await fb.au.signInWithPopup(fb.auth,p)}
+  catch(e){
+    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return fb.au.signInWithRedirect(fb.auth,p);
+    if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(erm(e))}
+}
+async function forgot(){
+  if(!fb)return toast('Connect to the internet first.');
+  const e=$('#email').value.trim();if(!e)return toast('Type your email above first');
+  try{await fb.au.sendPasswordResetEmail(fb.auth,e);toast('Reset email sent. Check your inbox and spam folder.')}
+  catch(x){toast(erm(x))}
+}
+
+/* ===== History (saved on this device, and to the account when logged in) ===== */
+const hist=()=>JSON.parse(localStorage.getItem('ttt')||'[]');
+function saveGame(g){const h=hist();if(h.some(x=>x.id===g.id))return;h.unshift(g);localStorage.setItem('ttt',JSON.stringify(h.slice(0,200)));pushOne(g)}
+async function pushOne(g){if(!fb||!user||(g.u&&g.u!==user.uid))return;try{await fb.fs.setDoc(fb.fs.doc(fb.db,'users',user.uid,'history',g.id),{...g,u:user.uid})}catch{}}
+function syncHist(){hist().forEach(pushOne)}
+async function renderHist(){
+  const L=$('#hList');L.innerHTML='';
+  const h=hist().filter(x=>!x.u||x.u===user?.uid);
+  if(fb&&user)try{const {fs,db}=fb;const s=await fs.getDocs(fs.query(fs.collection(db,'users',user.uid,'history'),fs.orderBy('t','desc'),fs.limit(50)));
+    s.forEach(d=>{if(!h.some(x=>x.id===d.id))h.push(d.data())})}catch{}
+  h.sort((a,b)=>b.t-a.t);
+  if(!h.length){L.append(row(user?'No games yet.':'No games yet. Log in to save games to your account.'));return}
+  h.forEach(g=>L.append(row(g.label||((g.result==='win'?'Won':g.result==='loss'?'Lost':'Draw')+' vs '+g.opp+' (as '+g.me+')'),null,null,new Date(g.t).toLocaleDateString())));
+}
+
+/* ===== Hard AI (minimax: never loses) ===== */
+function mm(b,t,me,d){const w=win(b);if(w)return b[w[0]]===me?10-d:d-10;if(!b.includes('-'))return 0;
+  let best=t===me?-99:99;
+  for(let i=0;i<9;i++)if(b[i]==='-'){b[i]=t;const s=mm(b,t==='X'?'O':'X',me,d+1);b[i]='-';best=t===me?Math.max(best,s):Math.min(best,s)}
+  return best}
+function aiMove(b,me){
+  const e=[];b.forEach((c,i)=>{if(c==='-')e.push(i)});
+  if(Math.random()>({easy:.15,normal:.6,hard:1})[LV])return e[Math.random()*e.length|0];
+  return bestMv(b,me)}
+function bestMv(b,me){
+  if(b.every(c=>c==='-'))return [0,2,6,8][Math.random()*4|0];
+  const o=me==='X'?'O':'X';let bs=-99,mv=[];
+  b.forEach((c,i)=>{if(c==='-'){b[i]=me;const s=mm(b,o,me,1);b[i]='-';if(s>bs){bs=s;mv=[i]}else if(s===bs)mv.push(i)}});
+  return mv[Math.random()*mv.length|0]}
+
+/* ===== Game ===== */
+function buildBoard(){const g=$('#grid');g.innerHTML='<b class="bar v1"></b><b class="bar v2"></b><b class="bar h1"></b><b class="bar h2"></b>';
+  for(let i=0;i<9;i++){const c=document.createElement('button');c.className='cell';c.setAttribute('aria-label','Square '+(i+1));c.onclick=()=>play(i);g.append(c)}}
+function check(){const w=win(G.b);if(w){G.over=true;G.winner=G.b[w[0]]}else if(!G.b.includes('-')){G.over=true;G.winner='D'}}
+function msg(){
+  if(G.mode==='local')return G.over?(G.winner==='D'?"It's a draw":G.names[G.winner]+' wins!'):G.names[G.turn]+"'s turn ("+G.turn+')';
+  if(G.over)return G.winner==='D'?"It's a draw":G.winner===G.me?'You win!':(G.mode==='ai'?'Computer wins':G.oppName+' wins');
+  return G.turn===G.me?'Your turn':(G.mode==='ai'?'Computer is thinking…':G.oppName+"'s turn")}
+function paint(){
+  const w=win(G.b);
+  $('#grid').querySelectorAll('.cell').forEach((c,i)=>{const m=G.b[i];
+    if(c.dataset.m!==m){c.dataset.m=m;c.innerHTML=m==='-'?'':`<i class="${m==='X'?'x':'o'}"></i>`}
+    c.classList.toggle('win',!!w&&w.includes(i));c.disabled=G.over||m!=='-'||(G.mode!=='local'&&G.turn!==G.me)});
+  $('#stat').textContent=msg();
+  $('#vs').textContent=G.mode==='local'?G.names.X+' (X) vs '+G.names.O+' (O)':'You are '+G.me+' · vs '+G.oppName;
+  $('#again').hidden=!G.over;persist()}
+function done(){
+  if(G.mode==='local')return saveGame({id:G.id,mode:'local',label:G.winner==='D'?G.names.X+' and '+G.names.O+' drew':G.names[G.winner]+' beat '+G.names[G.winner==='X'?'O':'X'],result:G.winner==='D'?'draw':'win',opp:'',me:'',t:Date.now(),u:user?user.uid:''});
+  saveGame({id:G.id,mode:G.mode,opp:G.oppName,me:G.me,result:G.winner==='D'?'draw':G.winner===G.me?'win':'loss',t:Date.now(),u:user?user.uid:''})}
+
+function startAI(me){
+  G={mode:'ai',me,ai:me==='X'?'O':'X',oppName:'Computer ('+LV+')',lv:LV,b:Array(9).fill('-'),turn:'X',over:false,id:'ai'+Date.now()};
+  buildBoard();show('game');paint();if(G.turn===G.ai)setTimeout(aiTurn,500)}
+function startLocal(x,o){
+  G={mode:'local',me:'X',names:{X:x,O:o},oppName:'',b:Array(9).fill('-'),turn:'X',over:false,id:'lc'+Date.now()};
+  buildBoard();show('game');paint()}
+function aiTurn(){if(!G||G.over)return;const i=aiMove(G.b.slice(),G.ai);G.b[i]=G.ai;G.turn=G.me;check();paint();if(G.over)done()}
+async function play(i){
+  if(G.over||G.b[i]!=='-'||(G.mode!=='local'&&G.turn!==G.me))return;
+  const mv=G.mode==='local'?G.turn:G.me;
+  G.b[i]=mv;G.turn=mv==='X'?'O':'X';check();paint();
+  if(G.mode==='local'){if(G.over)done()}
+  else if(G.mode==='ai'){if(G.over)done();else setTimeout(aiTurn,450)}
+  else{try{await fb.fs.updateDoc(fb.fs.doc(fb.db,'games',G.gid),{board:G.b.join(''),turn:G.turn,over:G.over,winner:G.over?G.winner:null})}catch{toast('Move failed. Check your connection.')}}}
+function rematch(){const m=G.me==='X'?'O':'X';pending={uid:G.oppUid,name:G.oppName};createGame(m)}
+function leave(){if(G&&G.un)G.un();G=null;show('splash')}
+
+/* ===== Friends and online games ===== */
+async function addFriend(){
+  const n=$('#fName').value.trim().toLowerCase();if(!n)return;
+  try{const {fs,db}=fb,d=await fs.getDoc(fs.doc(db,'usernames',n));
+    if(!d.exists())return toast('No player with that username');
+    if(d.data().uid===user.uid)return toast("That's you");
+    await fs.setDoc(fs.doc(db,'users',user.uid,'friends',d.data().uid),{username:n});
+    $('#fName').value='';loadFriends()}catch{toast('Could not add friend')}}
+async function loadFriends(){
+  renderActive();if(!fb||!user)return;const {fs,db}=fb,F=$('#fList');
+  try{F.innerHTML='';
+    (await fs.getDocs(fs.collection(db,'users',user.uid,'friends'))).forEach(d=>
+      F.append(row(d.data().username,'Challenge',()=>{pending={uid:d.id,name:d.data().username};show('setup')})));
+    if(!F.children.length)F.append(row('No friends yet. Add one by username.'));
+  }catch{toast('Could not load friends')}}
+function renderActive(){
+  const A=$('#gList');A.innerHTML='';
+  Object.entries(games).filter(([,g])=>!g.over).sort((a,b)=>b[1].t-a[1].t).forEach(([id,g])=>{
+    const m=myMark(g),opp=g.names[m==='X'?'O':'X'],mine=g.turn===m;
+    A.append(row('vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)))});
+  if(!A.children.length)A.append(row('No active games.'))}
+async function createGame(m){
+  const {fs,db}=fb,me=uname||'player',o=m==='X'?'O':'X',p=pending;pending=null;
+  const uids={[m]:user.uid,[o]:p.uid},names={[m]:me,[o]:p.name};
+  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,t:Date.now()});openGame(r.id)}
+  catch{toast('Could not start the game')}}
+function openGame(id){
+  if(G&&G.un)G.un();let first=true;
+  const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
+    const d=s.data();if(!d)return;const me=d.uids.X===user.uid?'X':'O';
+    G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
+    if(first){first=false;buildBoard();show('game')}
+    paint();if(G.over)done()})}
+
+/* ===== Remember where the user was (survives refresh) ===== */
+function persist(){try{
+  const st={s:cur,p:pending};
+  if(cur==='game'&&G){if(G.mode!=='online'){const {un,...g}=G;st.ai=g}else st.og=G.gid}
+  localStorage.setItem('gd_state',JSON.stringify(st))}catch{}}
+function noAuth(){if(restore){restore=null;if(cur==='friends'||cur==='game'){G=null;show('splash')}}}
+function doRestore(){const r=restore;restore=null;if(!r)return;if(r.og)openGame(r.og);else if(r.f)loadFriends()}
+
+/* ===== Live updates and notifications ===== */
+const myMark=g=>g.uids.X===user.uid?'X':'O';
+function stopListen(){if(gUn){gUn();gUn=null}}
+function listenGames(){
+  stopListen();const {fs,db}=fb;let first=true;
+  gUn=fs.onSnapshot(fs.query(fs.collection(db,'games'),fs.where('players','array-contains',user.uid)),snap=>{
+    snap.docChanges().forEach(ch=>{
+      const id=ch.doc.id,d=ch.doc.data(),old=games[id];
+      if(ch.type==='removed'){delete games[id];return}
+      games[id]=d;if(first||d.over)return;
+      const m=myMark(d),opp=d.names[m==='X'?'O':'X'];
+      if(ch.type==='added'&&d.by&&d.by!==user.uid)notify('New challenge',opp+' challenged you to a game.',id);
+      else if(ch.type==='modified'&&old&&old.turn!==d.turn&&d.turn===m&&!(G&&G.gid===id))notify('Your turn','vs '+opp+': make your move.',id)});
+    first=false;ui();if(cur==='friends')renderActive()},()=>{})}
+let bt;
+function banner(t,gid){
+  $('#bTxt').textContent=t;$('#bOpen').onclick=()=>{$('#banner').hidden=true;openGame(gid)};
+  $('#banner').hidden=false;if(navigator.vibrate)navigator.vibrate([120,60,120]);
+  clearTimeout(bt);bt=setTimeout(()=>$('#banner').hidden=true,9000)}
+function notify(t,b,gid){
+  banner(t+': '+b,gid);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:'icon-192.png',tag:gid,data:{gid}})).catch(()=>{})}
+function nState(){$('#nBtn').hidden=!('Notification' in window)||Notification.permission!=='default'}
+
+/* ===== Wiring ===== */
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;show(b.dataset.go)});
+document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pending?createGame(t.dataset.m):startAI(t.dataset.m));
+$('#bAI').onclick=()=>{pending=null;show('games')};
+$('#bOn').onclick=()=>show('mode');
+$('#mOnline').onclick=()=>{if(!fb||!navigator.onLine)return toast('You are offline. Use "On this phone", or connect to play online.');if(!user){toast('Log in to play online');return show('auth')}show('friends')};
+$('#mLocal').onclick=()=>show('local');
+$('#lGo').onclick=()=>startLocal($('#nX').value.trim()||'Player 1',$('#nO').value.trim()||'Player 2');
+$('#bHist').onclick=()=>show('history');
+$('#bAuth').onclick=async()=>{if(user){try{await fb.au.signOut(fb.auth);toast('Signed out')}catch{}}else show('auth')};
+$('#aGo').onclick=submitAuth;
+$('#aSw').onclick=()=>setMode(mode==='login'?'signup':'login');
+$('#aGoogle').onclick=google;$('#aForgot').onclick=forgot;
+$('#fAdd').onclick=addFriend;
+$('#gBack').onclick=leave;
+$('#again').onclick=()=>G.mode==='ai'?startAI(G.me):G.mode==='local'?startLocal(G.names.O,G.names.X):rematch();
+window.addEventListener('online',()=>{if(!fb)initFB();ui()});
+window.addEventListener('offline',ui);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot'};let pickG='ttt';
+document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];show('level')});
+document.querySelectorAll('#level [data-lv]').forEach(b=>b.onclick=()=>{LV=b.dataset.lv;if(pickG==='ttt'){pending=null;show('setup')}else openStage(pickG,LV)});
+function openStage(name,lv,saved){
+  const M=GD.mods[name];if(!M){toast('Game not loaded. Refresh the page.');return show('games')}
+  GD.cur=name;const st=$('#stage');st.innerHTML='';
+  $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
+  show('stagescr');
+  M.start(st,lv,saved,{
+    save:x=>{try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}},
+    finish:(res,label)=>{try{localStorage.removeItem('gd_game')}catch{}saveGame({id:'g'+Date.now(),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
+$('#sBack').onclick=()=>{GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
+$('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.gid&&user)openGame(e.data.gid)});
+(function(){
+  let sv=null;try{sv=JSON.parse(localStorage.getItem('gd_state')||'null')}catch{}
+  const qg=new URLSearchParams(location.search).get('game');
+  const wait=id=>{restore={og:id};G={mode:'online',gid:id,id,me:'',oppName:'…',b:Array(9).fill('-'),turn:'X',over:false};buildBoard();show('game');paint()};
+  if(qg){history.replaceState(null,'',location.pathname);wait(qg)}
+  else if(sv){
+    if(sv.s==='game'&&sv.ai){G=sv.ai;if(G.lv)LV=G.lv;buildBoard();show('game');paint();if(G.mode==='ai'&&!G.over&&G.turn===G.ai)setTimeout(aiTurn,500)}
+    else if(sv.s==='game'&&sv.og)wait(sv.og);
+    else if(sv.s==='friends'){restore={f:1};show('friends')}
+    else if(sv.s==='setup'){pending=sv.p;show('setup')}
+    else if(sv.s==='stagescr'){try{const g=JSON.parse(localStorage.getItem('gd_game')||'null');if(g)openStage(g.n,g.l,g.s);else show('games')}catch{show('games')}}
+    else if(['history','mode','local','games'].includes(sv.s))show(sv.s)}
+})();
+ui();initFB();
+</script>
+</body>
+</html>
