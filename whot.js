@@ -115,13 +115,16 @@ function cardHTML(c){
 
 function start(stage,lv,saved,api){
   var gen=++GEN,alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='whot'};
-  var S=saved||null,busy=false;
+  var S=saved||null,busy=false,mp=api.mp,on=mp&&mp.online,open=-1;
+  var view=function(){return on?mp.seat:mp?S.turn:0};
+  var save=function(){api.save(S,S.turn,S.over!=null)};
+  function create(n){S=newState(n,lv);if(mp){S.pl.forEach(function(p,i){p.ai=false;p.name=on?mp.names[i]:'Player '+(i+1)});S.msg=S.pl[0].name+' starts. Match the shape or number.'}save();build();loop()}
   css('whot-css',CSS);
-  if(S){S.lv=lv;build();loop()}else menu();
+  if(S){S.lv=lv;build();loop()}else if(on)create(2);else menu();
 
   function menu(){
-    stage.innerHTML='<p class="wmenu">How many opponents?</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
-    [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){S=newState(+b.dataset.n,lv);api.save(S);build();loop()}})}
+    stage.innerHTML='<p class="wmenu">'+(mp?'Opponents (players minus one)':'How many opponents?')+'</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
+    [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){create(+b.dataset.n)}})}
   function build(){
     stage.innerHTML='<div class="wt"><div class="wseats" id="ws"></div><div class="wmid"><button class="wc back" id="wm" aria-label="Pick from market"></button><div class="wc" id="wd"></div></div><div class="wbadge" id="wb" hidden></div><p class="wmsg" id="wg"></p><div class="whand" id="wh"></div><button class="wnew" id="wn">New game</button></div>';
     stage.querySelector('#wm').onclick=humanMarket;
@@ -129,7 +132,7 @@ function start(stage,lv,saved,api){
     draw()}
   function draw(){
     var $=function(i){return stage.querySelector(i)};if(!$('#ws'))return;
-    var me=S.turn===0&&S.over==null;
+    var v=view(),me=S.turn===v&&S.over==null;
     $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+p.name+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
     var t=top(S),d=$('#wd');d.className='wc'+(t.s==='whot'?' whot':'');d.innerHTML=cardHTML(t);
     var m=$('#wm');m.innerHTML='MARKET<br>'+S.draw.length;m.className='wc back'+(me?' ok':'');
@@ -138,7 +141,7 @@ function start(stage,lv,saved,api){
     else if(S.want)bt='Shape wanted: '+svg(S.want,'#fff');
     b.hidden=!bt;b.innerHTML=bt;
     $('#wg').textContent=S.msg||'';
-    var idx=S.pl[0].hand.map(function(c,i){return{c:c,i:i}});
+    var idx=S.pl[v].hand.map(function(c,i){return{c:c,i:i}});
     idx.sort(function(a,b2){return a.c.s===b2.c.s?a.c.n-b2.c.n:(a.c.s<b2.c.s?-1:1)});
     var h=$('#wh');h.innerHTML='';
     idx.forEach(function(o){
@@ -147,28 +150,30 @@ function start(stage,lv,saved,api){
       el.onclick=function(){humanPlay(o.i)};h.appendChild(el)})}
   function loop(){
     if(!alive())return;
-    draw();api.save(S);
+    draw();
+    if(mp&&!on&&S.over==null&&open!==S.turn){var c=document.createElement('div');c.className='wshape';c.innerHTML='<div><p>Pass the phone to '+S.pl[S.turn].name+'</p><button class="wnew" style="width:auto;height:auto">Show my cards</button></div>';c.querySelector('button').onclick=function(){open=S.turn;c.remove()};stage.appendChild(c)}
     if(S.over!=null){
-      api.finish(S.over===0?'win':'loss','Whot ('+S.lv+'): '+(S.over===0?'You won':S.pl[S.over].name+' won'),S.id);
-      var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;S=newState(S.pl.length,lv);api.save(S);build();loop()}}
+      api.finish(S.over===view()?'win':'loss','Whot: '+S.pl[S.over].name+' won',S.id);
+      var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;open=-1;create(S.pl.length)}}
       return}
     if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},1000)}}
+  function done(){save();loop()}
   function aiGo(){
     var a=aiAct(S,S.lv);
     if(a.draw)market(S);else play(S,a.idx,a.shape);
-    loop()}
+    done()}
   function humanPlay(i){
-    if(busy||S.over!=null||S.turn!==0)return;
-    var c=S.pl[0].hand[i];if(!c||!can(S,c))return;
+    if(busy||S.over!=null||S.turn!==view())return;
+    var c=S.pl[S.turn].hand[i];if(!c||!can(S,c))return;
     if(c.n===20)return askShape(i);
-    play(S,i);loop()}
+    play(S,i);done()}
   function humanMarket(){
-    if(busy||S.over!=null||S.turn!==0)return;
-    market(S);loop()}
+    if(busy||S.over!=null||S.turn!==view())return;
+    market(S);done()}
   function askShape(i){
     var o=document.createElement('div');o.className='wshape';
     o.innerHTML='<div><p>Choose a shape</p>'+SHAPES.map(function(s){return'<button data-s="'+s+'" aria-label="'+s+'">'+svg(s)+'</button>'}).join('')+'</div>';
-    [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(S,i,b.dataset.s);loop()}});
+    [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(S,i,b.dataset.s);done()}});
     stage.appendChild(o)}
 }
 
