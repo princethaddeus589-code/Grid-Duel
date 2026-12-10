@@ -214,9 +214,10 @@ function start(stage,lv,saved,api){
     if(mp){stage.querySelector('#cu').hidden=true;stage.querySelector('#cn').hidden=!!on}
     if(G.clk)stage.querySelector('#cu').hidden=true;
     var T=[['','Walnut'],['tg','Tournament'],['tb','Ocean'],['tm','Marble']],bar=document.createElement('div');bar.className='cbtn';
-    T.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.onclick=function(){if(on){root.GD.theme=t[0];root.GD.setTheme(mp.id,t[0])}else try{localStorage.setItem('gd_board',t[0])}catch(e){}stage.querySelector('.cwrap').className='cwrap '+t[0]};bar.appendChild(b)});
+    T.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.onclick=function(){if(root.GD.owns&&!root.GD.owns(t[0])){b.textContent='🔒 Shop';return}if(on){root.GD.theme=t[0];root.GD.setTheme(mp.id,t[0])}else try{localStorage.setItem('gd_board',t[0])}catch(e){}stage.querySelector('.cwrap').className='cwrap '+t[0]};bar.appendChild(b)});
     stage.appendChild(bar);try{stage.querySelector('.cwrap').className='cwrap '+(on?root.GD.theme||'':localStorage.getItem('gd_board')||'')}catch(e){}
     draw();
+    if(on&&G.over)api.finish(G.over==='mate'||G.over==='time'?(G.S.t===G.side?'loss':'win'):'draw','Chess online',G.id);
     if(!mp&&!G.over&&G.S.t!==G.side&&!busy)aiMove();
     if(G.over&&G.over!=='mate'&&G.over!=='time')drawNext()}
   function draw(){
@@ -287,7 +288,7 @@ function start(stage,lv,saved,api){
     if(G.S.t!==G.side)aiMove()}
 }
 
-var API={title:'Chess',piece:piece,defs:DEFS,start:start,E:{initial:initial,fromFEN:fromFEN,legal:legal,apply:apply,perft:perft,status:status,think:think,inCheck:inCheck}};
+var API={title:'Chess',css:function(){css('chess-css',CSS)},piece:piece,defs:DEFS,start:start,E:{initial:initial,fromFEN:fromFEN,legal:legal,apply:apply,perft:perft,status:status,think:think,inCheck:inCheck}};
 if(root.GD)root.GD.mods.chess=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
