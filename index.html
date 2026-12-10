@@ -194,6 +194,7 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
   <div class="list" id="hList"></div>
 </div>
 
+<div id="vb" style="position:fixed;left:12px;bottom:14px;z-index:7;display:flex;gap:8px" hidden><button id="vc" class="btn c sm">🎤 Talk</button><button id="vm" class="btn w sm" hidden>Mute</button></div>
 <button id="cb" class="btn y sm" style="position:fixed;right:12px;bottom:14px;z-index:7" hidden>💬 Chat</button>
 <div id="chat" class="card" style="position:fixed;left:4%;width:92%;bottom:70px;z-index:8;color:#0b1114" hidden><div id="cl" style="max-height:30vh;overflow:auto"></div><div class="add" id="cq"></div><div class="add"><input id="ci" maxlength="120" placeholder="Message"><button class="btn c sm" id="cs">Send</button></div></div>
 <div id="toast" role="status"></div>
@@ -202,6 +203,7 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
 <script>window.GD={mods:{},cur:null}</script>
 <script src="sound.js"></script>
 <script src="coach.js"></script>
+<script src="voice.js"></script>
 <script src="chess.js"></script>
 <script src="ludo.js"></script>
 <script src="whot.js"></script>
@@ -215,7 +217,7 @@ const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
 let mpMode=false,LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
 
-function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));if($('#cb').hidden)$('#chat').hidden=true;if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
+function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));$('#vb').hidden=$('#cb').hidden;if($('#cb').hidden){$('#chat').hidden=true;if(window.VOICE&&user)VOICE.stop()}if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 function row(t,b,fn,sub){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=t;r.append(s);
   if(b){const x=document.createElement('button');x.className='btn y sm';x.textContent=b;x.onclick=fn;r.append(x)}
@@ -388,7 +390,7 @@ function openGame(id){
   if(G&&G.un)G.un();let first=true,last=null;
   const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
     const d=s.data();if(!d)return;
-    chatIn(d.chat||[],id);
+    chatIn(d.chat||[],id);VOICE.on(d.call||null,id);themeIn(d.theme);
     if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
       if(first){first=false;G={un,gid:id};GD.online=id;pickG=d.game;last=null}
       else if(d.state===last)return;
@@ -494,6 +496,12 @@ function say(m){m=m.trim();if(!m||!G||!G.gid)return;fb.fs.updateDoc(fb.fs.doc(fb
 $('#cb').onclick=()=>$('#chat').hidden=!$('#chat').hidden;
 $('#cs').onclick=()=>{say($('#ci').value);$('#ci').value=''};
 const snd=()=>$('#bSnd').textContent=SFX.muted()?'Sound: off':'Sound: on';snd();$('#bSnd').onclick=()=>{SFX.toggle();snd();SFX.p('move')};
+
+/* ===== Voice and shared board ===== */
+const gameRef=id=>fb.fs.doc(fb.db,'games',id);
+VOICE.init({uid:()=>user&&user.uid,toast,send:(id,call)=>fb.fs.updateDoc(gameRef(id),{call}).catch(()=>toast('Call failed. Check your connection.'))});
+GD.setTheme=(id,theme)=>fb.fs.updateDoc(gameRef(id),{theme}).catch(()=>toast('Board not shared. Check your connection.'));
+function themeIn(t){GD.theme=t||'';const w=document.querySelector('#stage .cwrap');if(w)w.className='cwrap '+GD.theme}
 
 /* ===== Wiring ===== */
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;show(b.dataset.go)});
