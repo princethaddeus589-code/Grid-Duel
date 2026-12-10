@@ -97,6 +97,7 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
     <button class="btn" id="bAI">Play vs computer</button>
     <button class="btn c" id="bOn">Play with friends</button>
     <button class="btn y" id="bHist">Game history</button>
+    <button class="btn w" id="bSnd"></button>
     <button class="btn w" id="bAuth">Log in / Sign up</button>
   </div>
 </div>
@@ -193,10 +194,14 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
   <div class="list" id="hList"></div>
 </div>
 
+<button id="cb" class="btn y sm" style="position:fixed;right:12px;bottom:14px;z-index:7" hidden>💬 Chat</button>
+<div id="chat" class="card" style="position:fixed;left:4%;width:92%;bottom:70px;z-index:8;color:#0b1114" hidden><div id="cl" style="max-height:30vh;overflow:auto"></div><div class="add" id="cq"></div><div class="add"><input id="ci" maxlength="120" placeholder="Message"><button class="btn c sm" id="cs">Send</button></div></div>
 <div id="toast" role="status"></div>
 <div id="banner" hidden><span id="bTxt"></span><button class="btn y sm" id="bOpen">Open</button></div>
 
 <script>window.GD={mods:{},cur:null}</script>
+<script src="sound.js"></script>
+<script src="coach.js"></script>
 <script src="chess.js"></script>
 <script src="ludo.js"></script>
 <script src="whot.js"></script>
@@ -210,7 +215,7 @@ const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
 let mpMode=false,LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
 
-function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
+function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));if($('#cb').hidden)$('#chat').hidden=true;if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 function row(t,b,fn,sub){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=t;r.append(s);
   if(b){const x=document.createElement('button');x.className='btn y sm';x.textContent=b;x.onclick=fn;r.append(x)}
@@ -342,11 +347,11 @@ function startAI(me){
 function startLocal(x,o){
   G={mode:'local',me:'X',names:{X:x,O:o},oppName:'',b:Array(9).fill('-'),turn:'X',over:false,id:'lc'+Date.now()};
   buildBoard();show('game');paint()}
-function aiTurn(){if(!G||G.over||G.mode!=='ai'||G.turn!==G.ai)return;const i=aiMove(G.b.slice(),G.ai);G.b[i]=G.ai;G.turn=G.me;check();paint();if(G.over)done()}
+function aiTurn(){if(!G||G.over||G.mode!=='ai'||G.turn!==G.ai)return;const i=aiMove(G.b.slice(),G.ai);G.b[i]=G.ai;SFX.p('move');G.turn=G.me;check();paint();if(G.over)done()}
 async function play(i){
   if(G.over||G.b[i]!=='-'||(G.mode!=='local'&&G.turn!==G.me))return;
   const mv=G.mode==='local'?G.turn:G.me;
-  G.b[i]=mv;G.turn=mv==='X'?'O':'X';check();paint();
+  G.b[i]=mv;SFX.p('move');G.turn=mv==='X'?'O':'X';check();paint();
   if(G.mode==='local'){if(G.over)done()}
   else if(G.mode==='ai'){if(G.over)done();else setTimeout(aiTurn,450)}
   else{try{await fb.fs.updateDoc(fb.fs.doc(fb.db,'games',G.gid),{board:G.b.join(''),turn:G.turn,over:G.over,winner:G.over?G.winner:null})}catch{toast('Move failed. Check your connection.')}}}
@@ -383,13 +388,17 @@ function openGame(id){
   if(G&&G.un)G.un();let first=true,last=null;
   const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
     const d=s.data();if(!d)return;
+    chatIn(d.chat||[],id);
     if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
       if(first){first=false;G={un,gid:id};GD.online=id;pickG=d.game;last=null}
       else if(d.state===last)return;
+      else if(d.state===G.sent){last=d.state;return}
+      else SFX.p(d.game==='ludo'?'dice':d.game==='whot'?'card':'move');
       last=d.state;
       if(!d.state&&seat){GD.cur=null;$('#sTitle').textContent=GN[d.game];$('#stage').innerHTML='<p>Waiting for your friend to set up the board…</p>';show('stagescr');return}
       openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id});return}
     const me=d.uids.X===user.uid?'X':'O';
+    if(G&&G.b&&G.b.join('')!==d.board)SFX.p('move');
     G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
     if(first){first=false;buildBoard();show('game')}
     paint();if(G.over)done()})}
@@ -474,6 +483,18 @@ function notify(t,b,gid){
     navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:'icon-192.png',tag:gid,data:{gid}})).catch(()=>{})}
 function nState(){$('#nBtn').hidden=!('Notification' in window)||Notification.permission!=='default'}
 
+/* ===== Chat and sound ===== */
+let seen=null;
+function chatIn(c,gid){
+  const k=gid+':'+c.length;if(k===seen)return;const fresh=seen&&seen.startsWith(gid+':');seen=k;
+  const L=$('#cl');L.innerHTML='';c.slice(-30).forEach(x=>{const p=document.createElement('p');p.textContent=x.n+': '+x.m;L.append(p)});L.scrollTop=1e6;
+  const z=c[c.length-1];if(fresh&&z&&z.u!==user.uid&&$('#chat').hidden){toast(z.n+': '+z.m);SFX.p('move')}}
+function say(m){m=m.trim();if(!m||!G||!G.gid)return;fb.fs.updateDoc(fb.fs.doc(fb.db,'games',G.gid),{chat:fb.fs.arrayUnion({u:user.uid,n:uname||'player',m,t:Date.now()})}).catch(()=>toast('Message not sent'))}
+['👍','😂','🔥','Good game!'].forEach(t=>{const b=document.createElement('button');b.className='btn w sm';b.textContent=t;b.onclick=()=>say(t);$('#cq').append(b)});
+$('#cb').onclick=()=>$('#chat').hidden=!$('#chat').hidden;
+$('#cs').onclick=()=>{say($('#ci').value);$('#ci').value=''};
+const snd=()=>$('#bSnd').textContent=SFX.muted()?'Sound: off':'Sound: on';snd();$('#bSnd').onclick=()=>{SFX.toggle();snd();SFX.p('move')};
+
 /* ===== Wiring ===== */
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;show(b.dataset.go)});
 document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pending?createGame(t.dataset.m):startAI(t.dataset.m));
@@ -505,7 +526,7 @@ function openStage(name,lv,saved,mp){
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
   M.start(st,lv,saved,{mp,
-    save:(x,seat,over)=>{if(mp&&mp.online){fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
+    save:(x,seat,over)=>{if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
     finish:(res,label,gid)=>{try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
 $('#sBack').onclick=()=>{if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
