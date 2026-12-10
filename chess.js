@@ -214,8 +214,8 @@ function start(stage,lv,saved,api){
     if(mp){stage.querySelector('#cu').hidden=true;stage.querySelector('#cn').hidden=!!on}
     if(G.clk)stage.querySelector('#cu').hidden=true;
     var T=[['','Walnut'],['tg','Tournament'],['tb','Ocean'],['tm','Marble']],bar=document.createElement('div');bar.className='cbtn';
-    T.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.onclick=function(){try{localStorage.setItem('gd_board',t[0])}catch(e){}stage.querySelector('.cwrap').className='cwrap '+t[0]};bar.appendChild(b)});
-    stage.appendChild(bar);try{stage.querySelector('.cwrap').className='cwrap '+(localStorage.getItem('gd_board')||'')}catch(e){}
+    T.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.onclick=function(){if(on){root.GD.theme=t[0];root.GD.setTheme(mp.id,t[0])}else try{localStorage.setItem('gd_board',t[0])}catch(e){}stage.querySelector('.cwrap').className='cwrap '+t[0]};bar.appendChild(b)});
+    stage.appendChild(bar);try{stage.querySelector('.cwrap').className='cwrap '+(on?root.GD.theme||'':localStorage.getItem('gd_board')||'')}catch(e){}
     draw();
     if(!mp&&!G.over&&G.S.t!==G.side&&!busy)aiMove();
     if(G.over&&G.over!=='mate'&&G.over!=='time')drawNext()}
