@@ -395,7 +395,7 @@ function openGame(id){
       if(first){first=false;G={un,gid:id,tour:d.tour};GD.online=id;pickG=d.game;last=null}
       else if(d.state===last)return;
       else if(d.state===G.sent){last=d.state;return}
-      else SFX.p(d.game==='ludo'?'dice':d.game==='whot'?'card':'move');
+      else SFX.p(d.game==='ludo'?'move':d.game==='whot'?'card':'move');
       last=d.state;
       if(!d.state&&seat){GD.cur=null;$('#sTitle').textContent=GN[d.game];$('#stage').innerHTML='<p>Waiting for your friend to set up the board…</p>';show('stagescr');return}
       openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id});return}
