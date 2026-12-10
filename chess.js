@@ -153,6 +153,7 @@ var CSS='.cm{margin:0;font-weight:600;color:#e8e6e3;font-size:1.2rem}.cmrow{disp
 +'.sq.tt::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(40,130,60,.7)}.sq.tc{box-shadow:inset 0 0 0 4px #2f9e44}'
 +'.rk,.fl{position:absolute;font-style:normal;font-size:9px;font-weight:700;pointer-events:none;color:#8a5a35}.rk{top:2px;left:3px}.fl{bottom:1px;right:3px}.dk i{color:#ecd3a6}'
 +'.pc{position:absolute;left:2%;bottom:4%;width:96%;height:96%;pointer-events:none;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.5))}'
++'.cwrap.tg,.cwrap.tb,.cwrap.tm{background:#33312e}.cwrap.tg .sq{background:#ebecd0}.cwrap.tg .sq.dk{background:#739552}.cwrap.tb .sq{background:#dee3e6}.cwrap.tb .sq.dk{background:#6f90a8}.cwrap.tm .sq{background:linear-gradient(120deg,#fff,#d9d9d6 55%,#f4f4f2)}.cwrap.tm .sq.dk{background:linear-gradient(120deg,#555f66,#8b949a 50%,#454d53)}.clk{background:#000;color:#fff;border-radius:8px;padding:4px 12px;font-size:1.3rem}'
 +'.cinfo{width:min(86vw,440px);display:flex;justify-content:space-between;align-items:center;color:#cfcac2;font-weight:600;min-height:28px}'
 +'.cinfo .cp{font-size:1.1rem;letter-spacing:-3px;color:#e8e6e3;font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}'
 +'.cstat{margin:0;color:#fff;font-size:1.2rem;font-weight:600;text-align:center;min-height:1.6em}'
@@ -188,18 +189,36 @@ function start(stage,lv,saved,api){
   css('chess-css',CSS);
   if(G){G.lv=lv;ui()}else if(mp)newGame('w');else menu();
 
+  var tc=G?G.tc:[10,0];
   function menu(){
-    stage.innerHTML='<p class="cm">Play as</p><div class="cmrow"><button class="cb1" data-s="w">White</button><button class="cb1" data-s="b">Black</button></div>';
-    [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){newGame(b.dataset.s)}})}
-  function newGame(side){clearTimeout(dT);G={S:initial(),side:side,hist:[],last:null,over:null,lv:lv,id:Date.now()};sel=null;tg=[];busy=false;ui();save()}
+    var T=[['No clock',null],['5+3',[5,3]],['10+0',[10,0]],['15+10',[15,10]]];
+    stage.innerHTML='<p class="cm">Time control</p><div class="cbtn">'+T.map(function(t,i){return'<button data-t="'+i+'">'+t[0]+'</button>'}).join('')+'</div><p class="cm">'+(mp?'Ready?':'Play as')+'</p><div class="cmrow">'+(mp?'<button class="cb1" data-s="w">Start game</button>':'<button class="cb1" data-s="w">White</button><button class="cb1" data-s="b">Black</button>')+'</div>'+(mp?'':'<div class="cmrow"><button class="cb1" id="learn">🎓 Learn with a coach</button></div>');
+    var tb=stage.querySelectorAll('[data-t]');
+    function mark(){[].forEach.call(tb,function(b){b.style.background=String(T[b.dataset.t][1])===String(tc)?'#5d8a3c':''})}
+    [].forEach.call(tb,function(b){b.onclick=function(){tc=T[b.dataset.t][1];mark()}});mark();
+    [].forEach.call(stage.querySelectorAll('[data-s]'),function(b){b.onclick=function(){newGame(b.dataset.s)}});
+    var l=stage.querySelector('#learn');if(l)l.onclick=function(){G=null;root.GD.coach(stage,API)}}
+  var fmt=function(ms){var s=Math.ceil(Math.max(0,ms)/1000);return(s/60|0)+':'+('0'+s%60).slice(-2)};
+  function left(t){var i=t==='w'?0:1;return G.clk[i]-(G.ts&&!G.over&&G.S.t===t?Date.now()-G.ts:0)}
+  function clock(){
+    if(!G||!G.clk)return;
+    [].forEach.call(stage.querySelectorAll('.clk'),function(e){e.textContent=fmt(left(e.dataset.c))});
+    if(!G.over&&left(G.S.t)<=0){G.clk[G.S.t==='w'?0:1]=0;G.over='time';busy=false;draw();save();SFX.p('win');
+      api.finish(G.S.t===G.side?'loss':'win','Chess ('+G.lv+'): lost on time ('+who(G.S.t)+')',G.id)}}
+  var iv=setInterval(function(){if(!alive())return clearInterval(iv);clock()},200);
+  function newGame(side){clearTimeout(dT);G={S:initial(),tc:tc,clk:tc?[tc[0]*60000,tc[0]*60000]:null,ts:null,side:side,hist:[],last:null,over:null,lv:lv,id:Date.now()};sel=null;tg=[];busy=false;ui();save()}
   function ui(){
     stage.innerHTML=DEFS+'<div class="cinfo" id="ct"></div><div class="cwrap"><div class="cboard" id="cbd"></div></div><div class="cinfo" id="cbm"></div><p class="cstat" id="cst"></p><div class="cbtn"><button id="cu">Undo</button><button id="cn">New game</button><button id="cr" hidden>Rematch</button></div>';
     stage.querySelector('#cu').onclick=undo;stage.querySelector('#cn').onclick=function(){busy=false;menu()};
     stage.querySelector('#cr').onclick=function(){busy=false;newGame(G.side==='w'?'b':'w')};
     if(mp){stage.querySelector('#cu').hidden=true;stage.querySelector('#cn').hidden=!!on}
+    if(G.clk)stage.querySelector('#cu').hidden=true;
+    var T=[['','Walnut'],['tg','Tournament'],['tb','Ocean'],['tm','Marble']],bar=document.createElement('div');bar.className='cbtn';
+    T.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.onclick=function(){try{localStorage.setItem('gd_board',t[0])}catch(e){}stage.querySelector('.cwrap').className='cwrap '+t[0]};bar.appendChild(b)});
+    stage.appendChild(bar);try{stage.querySelector('.cwrap').className='cwrap '+(localStorage.getItem('gd_board')||'')}catch(e){}
     draw();
     if(!mp&&!G.over&&G.S.t!==G.side&&!busy)aiMove();
-    if(G.over&&G.over!=='mate')drawNext()}
+    if(G.over&&G.over!=='mate'&&G.over!=='time')drawNext()}
   function draw(){
     if(mp)G.side=on?(mp.seat?'b':'w'):G.S.t;
     var S=G.S,b=S.b,flip=(!mp||on)&&G.side==='b',bd=stage.querySelector('#cbd');if(!bd)return;
@@ -218,12 +237,18 @@ function start(stage,lv,saved,api){
     var cp=capt(b),me=G.side==='w',mine=me?cp.byW:cp.byB,theirs=me?cp.byB:cp.byW,lead=me?cp.adv:-cp.adv;
     stage.querySelector('#ct').innerHTML='<span>Computer · '+G.lv+'</span><span class="cp">'+theirs+'</span>'+(lead<0?'<span>+'+(-lead)+'</span>':'');
     stage.querySelector('#cbm').innerHTML='<span>You</span><span class="cp">'+mine+'</span>'+(lead>0?'<span>+'+lead+'</span>':'');
-    var cr=stage.querySelector('#cr');if(cr)cr.hidden=G.over!=='mate';
+    var cr=stage.querySelector('#cr');if(cr)cr.hidden=G.over!=='mate'&&G.over!=='time';
     var st=stage.querySelector('#cst'),o=G.over;
     st.textContent=o?(o==='mate'?(S.t===G.side?'Checkmate. Computer wins.':'Checkmate! You win!'):'Draw ('+({stalemate:'stalemate',fifty:'50-move rule',insuff:'not enough pieces',rep:'repetition'}[o])+'). New game starting…'):
       (S.t!==G.side?'Computer is thinking…':(inCheck(S)?'Check! Your move':'Your move'));
     if(mp){st.textContent=o?(o==='mate'?'Checkmate! '+who(S.t==='w'?'b':'w')+' wins.':'Draw.'):(inCheck(S)?'Check! ':'')+who(S.t)+' to move';
-      stage.querySelector('#ct').firstChild.textContent=who(flip?'w':'b');stage.querySelector('#cbm').firstChild.textContent=who(flip?'b':'w')}}
+      stage.querySelector('#ct').firstChild.textContent=who(flip?'w':'b');stage.querySelector('#cbm').firstChild.textContent=who(flip?'b':'w')};
+    extra(flip)}
+  function extra(flip){
+    var st=stage.querySelector('#cst'),b=flip?'b':'w';
+    if(G.over==='time')st.textContent='Time! '+who(G.S.t==='w'?'b':'w')+' wins.';
+    if(G.clk){stage.querySelector('#ct').insertAdjacentHTML('beforeend','<b class="clk" data-c="'+(flip?'w':'b')+'"></b>');
+      stage.querySelector('#cbm').insertAdjacentHTML('beforeend','<b class="clk" data-c="'+b+'"></b>');clock()}}
   function tap(i){
     if(G.over||busy||G.S.t!==G.side)return;
     var S=G.S,p=S.b[i];
@@ -240,18 +265,21 @@ function start(stage,lv,saved,api){
   function drawNext(){clearTimeout(dT);var g=G;dT=setTimeout(function(){if(!(on&&mp.seat)&&alive()&&G===g&&G.over&&G.over!=='mate')newGame(G.side==='w'?'b':'w')},3500)}
   function key(S){return S.b.join('')+S.t+S.c+S.e}
   function play(m){
+    if(G.over)return;
+    if(G.clk){var x=G.S.t==='w'?0:1,now=Date.now();if(G.ts){G.clk[x]-=now-G.ts;if(G.clk[x]<=0)return clock()}G.clk[x]+=G.tc[1]*1000;G.ts=now}
+    var hit=G.S.b[m.t]!==' '||m.ep;
     G.hist.push({S:G.S,last:G.last});if(G.hist.length>40)G.hist.shift();
     G.S=apply(G.S,m);G.last={f:m.f,t:m.t};sel=null;tg=[];
     var o=status(G.S);
     if(!o){var k=key(G.S),n=0;G.hist.forEach(function(x){if(key(x.S)===k)n++});if(n>=2)o='rep'}
-    if(mp&&!on)G.side=G.S.t;G.over=o;draw();save();
+    if(mp&&!on)G.side=G.S.t;G.over=o;draw();save();SFX.p(o?'win':inCheck(G.S)?'check':hit?'capture':'move');
     if(o){api.finish(o==='mate'?(G.S.t===G.side?'loss':'win'):'draw','Chess ('+G.lv+'): '+(o==='mate'?(G.S.t===G.side?'Lost to the computer':'Won by checkmate'):'Draw'),G.id);if(o!=='mate')drawNext();return}
     if(!mp&&G.S.t!==G.side)aiMove()}
   function aiMove(){
     busy=true;var st=stage.querySelector('#cst');if(st)st.textContent='Computer is thinking…';
     setTimeout(function(){
       if(!alive())return;
-      var m=think(G.S,G.lv);busy=false;if(m)play(m)},80)}
+      var m=think(G.S,G.lv);busy=false;if(m&&!G.over)play(m)},80)}
   function undo(){
     if(busy||!G.hist.length)return;
     do{var h=G.hist.pop();G.S=h.S;G.last=h.last}while(G.hist.length&&G.S.t!==G.side);
@@ -259,7 +287,7 @@ function start(stage,lv,saved,api){
     if(G.S.t!==G.side)aiMove()}
 }
 
-var API={title:'Chess',start:start,E:{initial:initial,fromFEN:fromFEN,legal:legal,apply:apply,perft:perft,status:status,think:think,inCheck:inCheck}};
+var API={title:'Chess',piece:piece,defs:DEFS,start:start,E:{initial:initial,fromFEN:fromFEN,legal:legal,apply:apply,perft:perft,status:status,think:think,inCheck:inCheck}};
 if(root.GD)root.GD.mods.chess=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
