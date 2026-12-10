@@ -119,7 +119,7 @@ function start(stage,lv,saved,api){
     show();
     if(S.ph==='move')step();else if(!mp&&S.turn!==HUMAN)setTimeout(function(){if(alive())roll()},700)}
   function roll(){
-    busy=true;var t=0,ds=stage.querySelectorAll('.ldie'),rnd=function(){return 1+Math.random()*6|0};
+    SFX.p('dice');busy=true;var t=0,ds=stage.querySelectorAll('.ldie'),rnd=function(){return 1+Math.random()*6|0};
     ds[0].classList.add('go');ds[1].classList.add('go');
     var iv=setInterval(function(){if(!alive())return clearInterval(iv);dice([rnd(),rnd()]);if(++t<7)return;clearInterval(iv);
       ds[0].classList.remove('go');ds[1].classList.remove('go');
@@ -135,7 +135,7 @@ function start(stage,lv,saved,api){
     var i=S.sel;if(opts(i).indexOf(k)<0)i=1-i;if(opts(i).indexOf(k)<0)return;move(i,k)}
   function move(i,k){
     S.dice=S.d[i];var ev=doMove(S,k);S.d[i]=0;S.msg=ev.cap?nm(S.turn)+' captured a token!':ev.home?'Token home!':'';
-    save();if(S.win!=null)return loop();step()}
+    SFX.p(ev.cap?'capture':'move');save();if(S.win!=null)return loop();step()}
   function end(){
     busy=false;nextTurn(S,S.six);S.msg=S.six?'Double six, roll again!':'';S.d=[];S.ph='roll';save();loop()}
 }
