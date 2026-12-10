@@ -295,7 +295,7 @@ async function forgot(){
 
 /* ===== History (saved on this device, and to the account when logged in) ===== */
 const hist=()=>JSON.parse(localStorage.getItem('ttt')||'[]');
-function saveGame(g){const h=hist();if(h.some(x=>x.id===g.id))return;h.unshift(g);localStorage.setItem('ttt',JSON.stringify(h.slice(0,200)));pushOne(g)}
+function saveGame(g){const h=hist();if(h.some(x=>x.id===g.id))return;h.unshift(g);if(window.GD.reward)GD.reward(g);localStorage.setItem('ttt',JSON.stringify(h.slice(0,200)));pushOne(g)}
 async function pushOne(g){if(!fb||!user||(g.u&&g.u!==user.uid))return;try{await fb.fs.setDoc(fb.fs.doc(fb.db,'users',user.uid,'history',g.id),{...g,u:user.uid})}catch{}}
 function syncHist(){hist().forEach(pushOne)}
 async function renderHist(){
@@ -384,7 +384,7 @@ function renderActive(){
 async function createGame(m,from,game){
   const {fs,db}=fb,me=uname||'player',o=m==='X'?'O':'X',p=pending;pending=null;
   const uids={[m]:user.uid,[o]:p.uid},names={[m]:me,[o]:p.name};
-  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:from||null,game:game||'ttt',t:Date.now()});openGame(r.id)}
+  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:from||null,game:game||'ttt',tour:GD.tour||null,t:Date.now()});GD.tour=null;openGame(r.id)}
   catch{toast('Could not start the game')}}
 function openGame(id){
   if(G&&G.un)G.un();let first=true,last=null;
@@ -392,7 +392,7 @@ function openGame(id){
     const d=s.data();if(!d)return;
     chatIn(d.chat||[],id);VOICE.on(d.call||null,id);themeIn(d.theme);
     if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
-      if(first){first=false;G={un,gid:id};GD.online=id;pickG=d.game;last=null}
+      if(first){first=false;G={un,gid:id,tour:d.tour};GD.online=id;pickG=d.game;last=null}
       else if(d.state===last)return;
       else if(d.state===G.sent){last=d.state;return}
       else SFX.p(d.game==='ludo'?'dice':d.game==='whot'?'card':'move');
@@ -401,7 +401,7 @@ function openGame(id){
       openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id});return}
     const me=d.uids.X===user.uid?'X':'O';
     if(G&&G.b&&G.b.join('')!==d.board)SFX.p('move');
-    G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
+    G={tour:d.tour,mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
     if(first){first=false;buildBoard();show('game')}
     paint();if(G.over)done()})}
 
@@ -490,9 +490,9 @@ let seen=null;
 function chatIn(c,gid){
   const k=gid+':'+c.length;if(k===seen)return;const fresh=seen&&seen.startsWith(gid+':');seen=k;
   const L=$('#cl');L.innerHTML='';c.slice(-30).forEach(x=>{const p=document.createElement('p');p.textContent=x.n+': '+x.m;L.append(p)});L.scrollTop=1e6;
-  const z=c[c.length-1];if(fresh&&z&&z.u!==user.uid&&$('#chat').hidden){toast(z.n+': '+z.m);SFX.p('move')}}
+  const z=c[c.length-1];if(fresh&&z&&z.m.length<=2&&GD.float)GD.float(z.m);if(fresh&&z&&z.u!==user.uid&&$('#chat').hidden){toast(z.n+': '+z.m);SFX.p('move')}}
 function say(m){m=m.trim();if(!m||!G||!G.gid)return;fb.fs.updateDoc(fb.fs.doc(fb.db,'games',G.gid),{chat:fb.fs.arrayUnion({u:user.uid,n:uname||'player',m,t:Date.now()})}).catch(()=>toast('Message not sent'))}
-['👍','😂','🔥','Good game!'].forEach(t=>{const b=document.createElement('button');b.className='btn w sm';b.textContent=t;b.onclick=()=>say(t);$('#cq').append(b)});
+['👍','😂','🔥','😮','Good game!'].forEach(t=>{const b=document.createElement('button');b.className='btn w sm';b.textContent=t;b.onclick=()=>say(t);$('#cq').append(b)});
 $('#cb').onclick=()=>$('#chat').hidden=!$('#chat').hidden;
 $('#cs').onclick=()=>{say($('#ci').value);$('#ci').value=''};
 const snd=()=>$('#bSnd').textContent=SFX.muted()?'Sound: off':'Sound: on';snd();$('#bSnd').onclick=()=>{SFX.toggle();snd();SFX.p('move')};
@@ -534,9 +534,9 @@ function openStage(name,lv,saved,mp){
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
   M.start(st,lv,saved,{mp,
-    save:(x,seat,over)=>{if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
-    finish:(res,label,gid)=>{try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
-$('#sBack').onclick=()=>{if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
+    save:(x,seat,over)=>{if(GD.watch)return;if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
+    finish:(res,label,gid)=>{if(GD.watch)return;try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({o:!!(mp&&mp.online),loc:!!(mp&&!mp.online),id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
+$('#sBack').onclick=()=>{if(GD.watch){GD.watch=false;if(G&&G.un)G.un();G=null;$('#stage').style.pointerEvents=''}if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.gid&&user)openGame(e.data.gid)});
 (function(){
@@ -554,5 +554,6 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 })();
 ui();initFB();
 </script>
+<script src="social.js"></script>
 </body>
 </html>
