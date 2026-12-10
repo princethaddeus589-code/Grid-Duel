@@ -1,4 +1,4 @@
-const C='ttt-v8';
+const C='ttt-v9';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','logo.png','manifest.json','chess.js','social.js','voice.js','sound.js','coach.js','ludo.js','whot.js','icon-192.png','icon-512.png','icon-maskable-512.png'])));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{
