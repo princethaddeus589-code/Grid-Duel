@@ -134,7 +134,7 @@ function start(stage,lv,saved,api){
     if(busy||S.ph!=='move'||c!==S.turn||!isHuman(c))return;
     var i=S.sel;if(opts(i).indexOf(k)<0)i=1-i;if(opts(i).indexOf(k)<0)return;move(i,k)}
   function move(i,k){
-    S.dice=S.d[i];var ev=doMove(S,k);S.d[i]=0;S.msg=ev.cap?nm(S.turn)+' captured a token!':ev.home?'Token home!':'';
+    S.dice=S.d[i];var ev=doMove(S,k);S.d[i]=0;if(ev.cap&&root.GD.float)root.GD.float('😂');S.msg=ev.cap?nm(S.turn)+' captured a token!':ev.home?'Token home!':'';
     SFX.p(ev.cap?'capture':'move');save();if(S.win!=null)return loop();step()}
   function end(){
     busy=false;nextTurn(S,S.six);S.msg=S.six?'Double six, roll again!':'';S.d=[];S.ph='roll';save();loop()}
