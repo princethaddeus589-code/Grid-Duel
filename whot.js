@@ -157,7 +157,7 @@ function start(stage,lv,saved,api){
       var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;open=-1;create(S.pl.length)}}
       return}
     if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},1000)}}
-  function done(){save();loop()}
+  function done(){SFX.p('card');save();loop()}
   function aiGo(){
     var a=aiAct(S,S.lv);
     if(a.draw)market(S);else play(S,a.idx,a.shape);
