@@ -144,21 +144,15 @@ var GEN=0;
 function css(id,t){if(typeof document==='undefined'||document.getElementById(id))return;var s=document.createElement('style');s.id=id;s.textContent=t;document.head.appendChild(s)}
 var CSS='.cm{margin:0;font-weight:600;color:#e8e6e3;font-size:1.2rem}.cmrow{display:flex;gap:12px;width:100%}'
 +'.cb1{flex:1;font:inherit;font-weight:600;font-size:1.2rem;padding:18px;border-radius:14px;border:2px solid #555;background:#3a3835;color:#fff;cursor:pointer}'
-+'.cwrap{padding:10px;background:#3c2f26;border-radius:14px;box-shadow:0 14px 30px rgba(0,0,0,.45)}'
-+'.cboard{--s:min(86vw,440px);width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden}'
-+'.sq{position:relative;border:0;padding:0;margin:0;display:grid;place-items:center;cursor:pointer;font:inherit;background:#f0d9b5;overflow:hidden}'
-+'.sq.dk{background-color:#b58863}'
-+'.sq.lm{box-shadow:inset 0 0 0 100px rgba(255,214,0,.38)}'
-+'.sq.sel{box-shadow:inset 0 0 0 100px rgba(60,170,255,.5)}'
-+'.sq.ck{background-image:radial-gradient(circle,rgba(255,60,60,.95) 0,rgba(224,49,49,.7) 50%,transparent 76%)}'
-+'.sq.tt::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,85,30,.45)}'
-+'.sq.tc{box-shadow:inset 0 0 0 calc(var(--s)/8*.1) rgba(20,85,30,.55)}'
-+'.rk,.fl{position:absolute;font-style:normal;font-size:calc(var(--s)/8*.2);font-weight:700;opacity:.8;pointer-events:none;line-height:1}'
-+'.rk{top:3px;left:3px}.fl{bottom:2px;right:3px}'
-+'.sq:not(.dk) .rk,.sq:not(.dk) .fl{color:#b58863}.sq.dk .rk,.sq.dk .fl{color:#f0d9b5}'
-+'.pc{font-size:calc(var(--s)/8*.84);line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",system-ui,sans-serif;pointer-events:none}'
-+'.pc.w{color:#fff;text-shadow:0 0 1px #000,0 0 2px #000,0 1px 3px rgba(0,0,0,.8)}'
-+'.pc.b{color:#161616;text-shadow:0 0 1px rgba(255,255,255,.35)}'
++'.cwrap{padding:16px;border-radius:12px;background:repeating-linear-gradient(94deg,#3a190e 0 9px,#4a2213 9px 14px,#32150b 14px 23px);box-shadow:0 18px 34px rgba(0,0,0,.55),inset 0 0 0 2px #1d0b05,inset 0 0 0 6px transparent,inset 0 0 0 7px #c9a25a}'
++'.cboard{--s:min(84vw,430px);width:var(--s);height:var(--s);display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);outline:2px solid #c9a25a;outline-offset:3px}'
++'.sq{position:relative;border:0;padding:0;margin:0;display:grid;place-items:center;cursor:pointer;font:inherit;min-width:0;min-height:0;background:linear-gradient(135deg,#f3dfba,#e2c391)}'
++'.sq.dk{background:linear-gradient(135deg,#6b3420,#44200f)}'
++'.sq.lm{box-shadow:inset 0 0 0 100px rgba(255,200,40,.35)}.sq.sel{box-shadow:inset 0 0 0 100px rgba(60,170,255,.45)}'
++'.sq.ck{box-shadow:inset 0 0 14px 6px #e03131}'
++'.sq.tt::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(40,130,60,.7)}.sq.tc{box-shadow:inset 0 0 0 4px #2f9e44}'
++'.rk,.fl{position:absolute;font-style:normal;font-size:9px;font-weight:700;pointer-events:none;color:#8a5a35}.rk{top:2px;left:3px}.fl{bottom:1px;right:3px}.dk i{color:#ecd3a6}'
++'.pc{position:absolute;left:2%;bottom:4%;width:96%;height:96%;pointer-events:none;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.5))}'
 +'.cinfo{width:min(86vw,440px);display:flex;justify-content:space-between;align-items:center;color:#cfcac2;font-weight:600;min-height:28px}'
 +'.cinfo .cp{font-size:1.1rem;letter-spacing:-3px;color:#e8e6e3;font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}'
 +'.cstat{margin:0;color:#fff;font-size:1.2rem;font-weight:600;text-align:center;min-height:1.6em}'
@@ -168,6 +162,15 @@ var CSS='.cm{margin:0;font-weight:600;color:#e8e6e3;font-size:1.2rem}.cmrow{disp
 +'.promo div{display:flex;gap:10px;background:#3a3835;padding:14px;border-radius:16px}'
 +'.promo button{width:64px;height:64px;font-size:2.4rem;border-radius:12px;border:0;background:#f0d9b5;color:#161616;cursor:pointer;font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}';
 
+var SH={p:'<circle cx="22" cy="15" r="6"/><path d="M16 21h12l-3 3c0 6 3 9 6 12H13c3-3 6-6 6-12z"/>',
+r:'<path d="M12 8h5v3h3V8h5v3h3V8h5v9l-4 3 2 16H14l2-16-4-3z"/>',
+n:'<path d="M13 36c0-8 9-11 8-15l-8 4-4-4 8-10 3-6 3 5c9 2 13 14 8 26z"/><circle cx="19" cy="14" r="1.3" fill="#b8924e"/>',
+b:'<circle cx="22" cy="6" r="3"/><path d="M22 8c12 8 9 15 4 18l5 10H13l5-10c-5-3-8-10 4-18z"/><path d="M25 13l-5 8" stroke="#b8924e" stroke-width="2"/>',
+q:'<circle cx="22" cy="5" r="3"/><path d="M11 10l6 5 5-8 5 8 6-5-5 12 3 14H13l3-14z"/>',
+k:'<path d="M20 2h4v3h4v4h-4v4h-4V9h-4V5h4zM13 14q9-5 18 0l-4 9 4 13H13l4-13z"/>'};
+function piece(k,w){return'<svg class="pc" viewBox="0 0 44 46"><g fill="url(#pg'+(w?'w':'b')+')" stroke="'+(w?'#8a6a3c':'#000')+'" stroke-width=".8">'+SH[k]+'<path d="M11 36h22l3 6H8z"/></g><path d="M11 36.5h22" stroke="#d4ac5c" stroke-width="2"/></svg>'}
+function grad(id,a,b,c){return'<linearGradient id="'+id+'"><stop offset="0" stop-color="'+a+'"/><stop offset=".35" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>'}
+var DEFS='<svg width="0" height="0" style="position:absolute">'+grad('pgw','#e8cf9d','#fff6df','#b9935a')+grad('pgb','#222','#5a534d','#050505')+'</svg>';
 function capt(b){
   var have={},i,init={p:8,n:2,b:2,r:2,q:1},k;
   for(i=0;i<64;i++)if(b[i]!==' ')have[b[i]]=(have[b[i]]||0)+1;
@@ -179,23 +182,27 @@ function capt(b){
 
 function start(stage,lv,saved,api){
   var gen=++GEN,alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='chess'};
-  var G=saved||null,sel=null,tg=[],busy=false,dT=null;
+  var G=saved||null,sel=null,tg=[],busy=false,dT=null,mp=api.mp,on=mp&&mp.online;
+  var save=function(){api.save(G,G.S.t==='w'?0:1,!!G.over)};
+  var who=function(t){return on?mp.names[t==='w'?0:1]:t==='w'?'White':'Black'};
   css('chess-css',CSS);
-  if(G){G.lv=lv;ui()}else menu();
+  if(G){G.lv=lv;ui()}else if(mp)newGame('w');else menu();
 
   function menu(){
     stage.innerHTML='<p class="cm">Play as</p><div class="cmrow"><button class="cb1" data-s="w">White</button><button class="cb1" data-s="b">Black</button></div>';
     [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){newGame(b.dataset.s)}})}
-  function newGame(side){clearTimeout(dT);G={S:initial(),side:side,hist:[],last:null,over:null,lv:lv,id:Date.now()};sel=null;tg=[];busy=false;ui();api.save(G)}
+  function newGame(side){clearTimeout(dT);G={S:initial(),side:side,hist:[],last:null,over:null,lv:lv,id:Date.now()};sel=null;tg=[];busy=false;ui();save()}
   function ui(){
-    stage.innerHTML='<div class="cinfo" id="ct"></div><div class="cwrap"><div class="cboard" id="cbd"></div></div><div class="cinfo" id="cbm"></div><p class="cstat" id="cst"></p><div class="cbtn"><button id="cu">Undo</button><button id="cn">New game</button><button id="cr" hidden>Rematch</button></div>';
+    stage.innerHTML=DEFS+'<div class="cinfo" id="ct"></div><div class="cwrap"><div class="cboard" id="cbd"></div></div><div class="cinfo" id="cbm"></div><p class="cstat" id="cst"></p><div class="cbtn"><button id="cu">Undo</button><button id="cn">New game</button><button id="cr" hidden>Rematch</button></div>';
     stage.querySelector('#cu').onclick=undo;stage.querySelector('#cn').onclick=function(){busy=false;menu()};
     stage.querySelector('#cr').onclick=function(){busy=false;newGame(G.side==='w'?'b':'w')};
+    if(mp){stage.querySelector('#cu').hidden=true;stage.querySelector('#cn').hidden=!!on}
     draw();
-    if(!G.over&&G.S.t!==G.side&&!busy)aiMove();
+    if(!mp&&!G.over&&G.S.t!==G.side&&!busy)aiMove();
     if(G.over&&G.over!=='mate')drawNext()}
   function draw(){
-    var S=G.S,b=S.b,flip=G.side==='b',bd=stage.querySelector('#cbd');if(!bd)return;
+    if(mp)G.side=on?(mp.seat?'b':'w'):G.S.t;
+    var S=G.S,b=S.b,flip=(!mp||on)&&G.side==='b',bd=stage.querySelector('#cbd');if(!bd)return;
     var ck=inCheck(S)?kingSq(b,S.t):-1,h='';
     for(var vr=0;vr<8;vr++)for(var vc=0;vc<8;vc++){
       var r=flip?7-vr:vr,c=flip?7-vc:vc,i=r*8+c,p=b[i];
@@ -205,7 +212,7 @@ function start(stage,lv,saved,api){
       if(i===ck)cls+=' ck';
       var tm=null;for(var q=0;q<tg.length;q++)if(tg[q].t===i)tm=tg[q];
       if(tm)cls+=(p!==' '||tm.ep)?' tc':' tt';
-      h+='<button class="'+cls+'" data-i="'+i+'" aria-label="'+sqName(i)+'">'+(vc===0?'<i class="rk">'+(8-r)+'</i>':'')+(vr===7?'<i class="fl">'+FILES[c]+'</i>':'')+(p!==' '?'<span class="pc '+(isW(p)?'w':'b')+'">'+GL[p.toLowerCase()]+'</span>':'')+'</button>'}
+      h+='<button class="'+cls+'" data-i="'+i+'" aria-label="'+sqName(i)+'">'+(vc===0?'<i class="rk">'+(8-r)+'</i>':'')+(vr===7?'<i class="fl">'+FILES[c]+'</i>':'')+(p!==' '?piece(p.toLowerCase(),isW(p)):'')+'</button>'}
     bd.innerHTML=h;
     [].forEach.call(bd.querySelectorAll('.sq'),function(el){el.onclick=function(){tap(+el.dataset.i)}});
     var cp=capt(b),me=G.side==='w',mine=me?cp.byW:cp.byB,theirs=me?cp.byB:cp.byW,lead=me?cp.adv:-cp.adv;
@@ -214,7 +221,9 @@ function start(stage,lv,saved,api){
     var cr=stage.querySelector('#cr');if(cr)cr.hidden=G.over!=='mate';
     var st=stage.querySelector('#cst'),o=G.over;
     st.textContent=o?(o==='mate'?(S.t===G.side?'Checkmate. Computer wins.':'Checkmate! You win!'):'Draw ('+({stalemate:'stalemate',fifty:'50-move rule',insuff:'not enough pieces',rep:'repetition'}[o])+'). New game starting…'):
-      (S.t!==G.side?'Computer is thinking…':(inCheck(S)?'Check! Your move':'Your move'))}
+      (S.t!==G.side?'Computer is thinking…':(inCheck(S)?'Check! Your move':'Your move'));
+    if(mp){st.textContent=o?(o==='mate'?'Checkmate! '+who(S.t==='w'?'b':'w')+' wins.':'Draw.'):(inCheck(S)?'Check! ':'')+who(S.t)+' to move';
+      stage.querySelector('#ct').firstChild.textContent=who(flip?'w':'b');stage.querySelector('#cbm').firstChild.textContent=who(flip?'b':'w')}}
   function tap(i){
     if(G.over||busy||G.S.t!==G.side)return;
     var S=G.S,p=S.b[i];
@@ -228,16 +237,16 @@ function start(stage,lv,saved,api){
     o.innerHTML='<div>'+['q','r','b','n'].map(function(x){return'<button data-p="'+x+'">'+GL[x]+'</button>'}).join('')+'</div>';
     [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(ms.filter(function(m){return m.pr===b.dataset.p})[0])}});
     stage.appendChild(o)}
-  function drawNext(){clearTimeout(dT);var g=G;dT=setTimeout(function(){if(alive()&&G===g&&G.over&&G.over!=='mate')newGame(G.side==='w'?'b':'w')},3500)}
+  function drawNext(){clearTimeout(dT);var g=G;dT=setTimeout(function(){if(!(on&&mp.seat)&&alive()&&G===g&&G.over&&G.over!=='mate')newGame(G.side==='w'?'b':'w')},3500)}
   function key(S){return S.b.join('')+S.t+S.c+S.e}
   function play(m){
     G.hist.push({S:G.S,last:G.last});if(G.hist.length>40)G.hist.shift();
     G.S=apply(G.S,m);G.last={f:m.f,t:m.t};sel=null;tg=[];
     var o=status(G.S);
     if(!o){var k=key(G.S),n=0;G.hist.forEach(function(x){if(key(x.S)===k)n++});if(n>=2)o='rep'}
-    G.over=o;draw();api.save(G);
+    if(mp&&!on)G.side=G.S.t;G.over=o;draw();save();
     if(o){api.finish(o==='mate'?(G.S.t===G.side?'loss':'win'):'draw','Chess ('+G.lv+'): '+(o==='mate'?(G.S.t===G.side?'Lost to the computer':'Won by checkmate'):'Draw'),G.id);if(o!=='mate')drawNext();return}
-    if(G.S.t!==G.side)aiMove()}
+    if(!mp&&G.S.t!==G.side)aiMove()}
   function aiMove(){
     busy=true;var st=stage.querySelector('#cst');if(st)st.textContent='Computer is thinking…';
     setTimeout(function(){
