@@ -120,7 +120,7 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
     <button class="gc" data-g="ludo"><b>⚃</b><span>Ludo</span></button>
     <button class="gc" data-g="whot"><b>★</b><span>Whot</span></button>
   </div>
-  <p>Every game has three levels: Easy, Normal and Hard.</p>
+  <p>Play the computer, or play a friend.</p>
 </div>
 
 <div id="level" class="screen">
@@ -208,7 +208,7 @@ const CONFIG={apiKey:"AIzaSyCeB0bTcbc43TeTVsdFNH3l0i58Zv_6Aik",authDomain:"grid-
 const $=s=>document.querySelector(s);
 const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
-let LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
+let mpMode=false,LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
 
 function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
@@ -365,24 +365,31 @@ async function loadFriends(){
   renderActive();if(!fb||!user)return;const {fs,db}=fb,F=$('#fList');
   try{F.innerHTML='';
     (await fs.getDocs(fs.collection(db,'users',user.uid,'friends'))).forEach(d=>
-      F.append(row(d.data().username,'Challenge',()=>{pending={uid:d.id,name:d.data().username};show('setup')})));
+      F.append(row(d.data().username,'Challenge',()=>{pending={uid:d.id,name:d.data().username};mpMode=false;show('games')})));
     if(!F.children.length)F.append(row('No friends yet. Add one by username.'));
   }catch{toast('Could not load friends')}}
 function renderActive(){
   const A=$('#gList');A.innerHTML='';
   Object.entries(games).filter(([,g])=>!g.over).sort((a,b)=>b[1].t-a[1].t).forEach(([id,g])=>{
     const m=myMark(g),opp=g.names[m==='X'?'O':'X'],mine=g.turn===m;
-    A.append(row('vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)))});
+    A.append(row(GN[g.game||'ttt']+' vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)))});
   if(!A.children.length)A.append(row('No active games.'))}
-async function createGame(m,from){
+async function createGame(m,from,game){
   const {fs,db}=fb,me=uname||'player',o=m==='X'?'O':'X',p=pending;pending=null;
   const uids={[m]:user.uid,[o]:p.uid},names={[m]:me,[o]:p.name};
-  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:from||null,t:Date.now()});openGame(r.id)}
+  try{const r=await fs.addDoc(fs.collection(db,'games'),{players:[user.uid,p.uid],uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:from||null,game:game||'ttt',t:Date.now()});openGame(r.id)}
   catch{toast('Could not start the game')}}
 function openGame(id){
-  if(G&&G.un)G.un();let first=true;
+  if(G&&G.un)G.un();let first=true,last=null;
   const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
-    const d=s.data();if(!d)return;const me=d.uids.X===user.uid?'X':'O';
+    const d=s.data();if(!d)return;
+    if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
+      if(first){first=false;G={un,gid:id};GD.online=id;pickG=d.game;last=null}
+      else if(d.state===last)return;
+      last=d.state;
+      if(!d.state&&seat){GD.cur=null;$('#sTitle').textContent=GN[d.game];$('#stage').innerHTML='<p>Waiting for your friend to set up the board…</p>';show('stagescr');return}
+      openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id});return}
+    const me=d.uids.X===user.uid?'X':'O';
     G={mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
     if(first){first=false;buildBoard();show('game')}
     paint();if(G.over)done()})}
@@ -394,7 +401,8 @@ let applying=false,pushT=null,sUn=null,lastSeen=0,autoT=null,autoFor='';
 function snap(){
   const st={s:cur==='auth'?'splash':cur==='level'?'games':cur,p:pending};
   if(cur==='game'&&G){if(G.mode!=='online'){const {un,...g}=G;st.ai=g}else st.og=G.gid}
-  if(cur==='stagescr'){try{st.gm=JSON.parse(localStorage.getItem('gd_game')||'null')}catch{}}
+  if(cur==='stagescr'&&GD.online){st.s='game';st.og=GD.online}
+  else if(cur==='stagescr'){try{st.gm=JSON.parse(localStorage.getItem('gd_game')||'null')}catch{}}
   return st}
 function persist(){try{
   const str=JSON.stringify(snap());
@@ -419,7 +427,7 @@ function applyRemote(d){
   if(d.st===localStorage.getItem('gd_state'))return;
   let sv;try{sv=JSON.parse(d.st)}catch{return}
   applying=true;
-  try{clearTimeout(autoT);if(G&&G.un)G.un();G=null;GD.cur=null;$('#stage').innerHTML='';restoreFrom(sv)}catch{}
+  try{clearTimeout(autoT);if(G&&G.un)G.un();G=null;GD.cur=null;GD.online=null;$('#stage').innerHTML='';restoreFrom(sv)}catch{}
   applying=false}
 function restoreFrom(sv){
   if(sv.s==='game'&&sv.ai){G=sv.ai;if(G.lv)LV=G.lv;buildBoard();show('game');paint();if(G.mode==='ai'&&!G.over&&G.turn===G.ai)setTimeout(aiTurn,500)}
@@ -469,10 +477,10 @@ function nState(){$('#nBtn').hidden=!('Notification' in window)||Notification.pe
 /* ===== Wiring ===== */
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;show(b.dataset.go)});
 document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pending?createGame(t.dataset.m):startAI(t.dataset.m));
-$('#bAI').onclick=()=>{pending=null;show('games')};
+$('#bAI').onclick=()=>{pending=null;mpMode=false;show('games')};
 $('#bOn').onclick=()=>show('mode');
 $('#mOnline').onclick=()=>{if(!fb||!navigator.onLine)return toast('You are offline. Use "On this phone", or connect to play online.');if(!user){toast('Log in to play online');return show('auth')}show('friends')};
-$('#mLocal').onclick=()=>show('local');
+$('#mLocal').onclick=()=>{pending=null;mpMode=true;show('games')};
 $('#lGo').onclick=()=>startLocal($('#nX').value.trim()||'Player 1',$('#nO').value.trim()||'Player 2');
 $('#bHist').onclick=()=>show('history');
 $('#bAuth').onclick=async()=>{if(user){try{await fb.au.signOut(fb.auth);toast('Signed out')}catch{}}else show('auth')};
@@ -486,17 +494,20 @@ window.addEventListener('online',()=>{if(!fb)initFB();ui()});
 window.addEventListener('offline',ui);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot'};let pickG='ttt';
-document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];show('level')});
+document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];
+  if(pending){if(pickG==='ttt')show('setup');else createGame('X',null,pickG)}
+  else if(mpMode){if(pickG==='ttt')show('local');else openStage(pickG,'normal',null,{online:false})}
+  else show('level')});
 document.querySelectorAll('#level [data-lv]').forEach(b=>b.onclick=()=>{LV=b.dataset.lv;if(pickG==='ttt'){pending=null;show('setup')}else openStage(pickG,LV)});
-function openStage(name,lv,saved){
+function openStage(name,lv,saved,mp){
   const M=GD.mods[name];if(!M){toast('Game not loaded. Refresh the page.');return show('games')}
   GD.cur=name;const st=$('#stage');st.innerHTML='';
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
-  M.start(st,lv,saved,{
-    save:x=>{try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
+  M.start(st,lv,saved,{mp,
+    save:(x,seat,over)=>{if(mp&&mp.online){fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
     finish:(res,label,gid)=>{try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
-$('#sBack').onclick=()=>{GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
+$('#sBack').onclick=()=>{if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.gid&&user)openGame(e.data.gid)});
 (function(){
