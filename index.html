@@ -381,8 +381,13 @@ function renderActive(){
   const A=$('#gList');A.innerHTML='';
   Object.entries(games).filter(([,g])=>!g.over).sort((a,b)=>b[1].t-a[1].t).forEach(([id,g])=>{
     const m=myMark(g),opp=g.names[m==='X'?'O':'X'],mine=g.turn===m;
-    A.append(row(GN[g.game||'ttt']+' vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)))});
+    const r=row(GN[g.game||'ttt']+' vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)),x=document.createElement('button');
+    x.className='btn w sm';x.textContent=g.by===user.uid?'✖ Cancel':'✖ Decline';x.onclick=()=>cancelGame(id);r.append(x);A.append(r)});
   if(!A.children.length)A.append(row('No active games.'))}
+async function cancelGame(id){
+  if(!id||!confirm('Cancel this game? No winner will be recorded.'))return;
+  try{await fb.fs.updateDoc(fb.fs.doc(fb.db,'games',id),{over:true,cancelled:true,cancelledBy:user.uid,winner:null,call:null,t:Date.now()});toast('Game cancelled')}
+  catch{toast('Could not cancel. Check your connection.')}}
 async function createGame(m,from,game){
   const {fs,db}=fb,me=uname||'player',o=m==='X'?'O':'X',p=pending;pending=null;
   const uids={[m]:user.uid,[o]:p.uid},names={[m]:me,[o]:p.name};
@@ -392,6 +397,9 @@ function openGame(id){
   if(G&&G.un)G.un();let first=true,last=null;
   const un=fb.fs.onSnapshot(fb.fs.doc(fb.db,'games',id),s=>{
     const d=s.data();if(!d)return;
+    if(d.cancelled){un();if(G&&G.gid===id){const open=cur==='game'||cur==='stagescr';G=null;GD.online=null;
+      if(open){GD.cur=null;$('#stage').innerHTML='';show('friends');renderActive()}
+      if(d.cancelledBy!==user.uid)toast('Your friend cancelled the game')}return}
     chatIn(d.chat||[],id);VOICE.on(d.call||null,id);themeIn(d.theme);
     if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
       if(first){first=false;G={un,gid:id,tour:d.tour};GD.online=id;pickG=d.game;last=null}
@@ -470,7 +478,8 @@ function listenGames(){
     snap.docChanges().forEach(ch=>{
       const id=ch.doc.id,d=ch.doc.data(),old=games[id];
       if(ch.type==='removed'){delete games[id];return}
-      games[id]=d;if(first||d.over)return;
+      games[id]=d;if(!first&&d.cancelled&&old&&!old.cancelled&&d.cancelledBy!==user.uid&&!(G&&G.gid===id))toast('A challenge was cancelled');
+      if(first||d.over)return;
       if(ch.type==='added'&&d.from&&d.by!==user.uid&&G&&G.gid===d.from){openGame(id);return}
       const m=myMark(d),opp=d.names[m==='X'?'O':'X'];
       if(ch.type==='added'&&d.by&&d.by!==user.uid)notify('New challenge',opp+' challenged you to a game.',id);
@@ -504,6 +513,8 @@ const gameRef=id=>fb.fs.doc(fb.db,'games',id);
 VOICE.init({uid:()=>user&&user.uid,toast,send:(id,call)=>fb.fs.updateDoc(gameRef(id),{call}).catch(()=>toast('Call failed. Check your connection.'))});
 GD.setTheme=(id,theme)=>fb.fs.updateDoc(gameRef(id),{theme}).catch(()=>toast('Board not shared. Check your connection.'));
 function themeIn(t){GD.theme=t||'';const w=document.querySelector('#stage .cwrap');if(w)w.className='cwrap '+GD.theme}
+
+const cancelBtn=document.createElement('button');cancelBtn.className='btn w sm';cancelBtn.textContent='✖ Cancel game';cancelBtn.onclick=()=>cancelGame(G&&G.gid);$('#chat').append(cancelBtn);
 
 /* ===== Wiring ===== */
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;show(b.dataset.go)});
