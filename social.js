@@ -21,8 +21,8 @@ GD.reward=async g=>{
   if(won)GD.float('🎉');
   if(!net||!fb||!user)return;
   const tag=G&&G.tour;
-  try{const r=doc('stats',user.uid),s=(await fb.fs.getDoc(r)).data()||{rating:1000,wins:0,games:0},w=week();
-    await fb.fs.setDoc(r,{name:uname||'player',rating:s.rating+(won?16:draw?2:-12),wins:s.wins+(won?1:0),games:s.games+1,week:w,weekWins:(s.week===w?s.weekWins:0)+(won?1:0),streak:won?(s.streak||0)+1:0});
+  try{const r=doc('stats',user.uid),s={rating:1000,wins:0,games:0,weekWins:0,...(await fb.fs.getDoc(r)).data()},w=week();
+    await fb.fs.setDoc(r,{name:uname||'player',rating:s.rating+(won?16:draw?2:-12),wins:s.wins+(won?1:0),games:s.games+1,week:w,weekWins:(s.week===w?s.weekWins:0)+(won?1:0),streak:won?(s.streak||0)+1:0},{merge:true});
     if(tag){const t=doc('tours',tag.id),d=(await fb.fs.getDoc(t)).data();
       if(!d.results[tag.key])await fb.fs.updateDoc(t,{['results.'+tag.key]:draw?'draw':won?user.uid:tag.key.split('_').find(x=>x!==user.uid)})}
   }catch{toast('Could not save your result')}};
@@ -30,7 +30,7 @@ async function friends(){return(await fb.fs.getDocs(fb.fs.collection(fb.db,'user
 async function board(){
   if(!online())return;page('Leaderboard');
   const all=await Promise.all([{id:user.uid},...await friends()].map(async f=>(await fb.fs.getDoc(doc('stats',f.id))).data()));
-  const L=all.filter(Boolean).sort((a,b)=>b.rating-a.rating),w=week(),top=L.filter(s=>s.week===w&&s.weekWins).sort((a,b)=>b.weekWins-a.weekWins)[0];
+  const L=all.filter(s=>s&&s.games).sort((a,b)=>b.rating-a.rating),w=week(),top=L.filter(s=>s.week===w&&s.weekWins).sort((a,b)=>b.weekWins-a.weekWins)[0];
   line(top?'⭐ This week: '+top.name+' ('+top.weekWins+' wins)':'No wins yet this week');
   L.forEach((s,i)=>line((i+1)+'. '+s.name+' · '+s.rating,null,null,s.wins+'/'+s.games+' won · streak '+(s.streak||0)));
   if(!L.length)line('Play an online game to get ranked.')}
