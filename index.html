@@ -75,7 +75,7 @@ input{font:inherit;width:100%;padding:12px 14px;border:3px solid var(--ink);bord
 .gc{font:inherit;font-weight:700;font-size:1.15rem;aspect-ratio:1;border:4px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
 .gc:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
 .gc b{font-size:3rem;line-height:1;font-family:"Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}
-.gc[data-g=ttt]{background:var(--o)}.gc[data-g=chess]{background:#fff}.gc[data-g=ludo]{background:var(--c)}.gc[data-g=whot]{background:var(--y)}
+.gc[data-g=ttt]{background:var(--o)}.gc[data-g=chess]{background:#fff}.gc[data-g=ludo]{background:var(--c)}.gc[data-g=whot]{background:var(--y)}.gc[data-g=tod]{background:#ff8fab}.gc[data-g=tycoon]{background:#9be08a}
 .btn small{font-weight:400;font-size:.85rem}
 .sbar{display:flex;align-items:center;gap:12px;width:100%}.sbar b{font-size:1.2rem}
 #stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
@@ -120,6 +120,8 @@ body.pro .back{background:#3a3835;color:#e8e6e3;border-color:#555}
     <button class="gc" data-g="chess"><b>♞︎</b><span>Chess</span></button>
     <button class="gc" data-g="ludo"><b>⚃</b><span>Ludo</span></button>
     <button class="gc" data-g="whot"><b>★</b><span>Whot</span></button>
+    <button class="gc" data-g="tod"><b>🎭</b><span>Truth or Dare</span></button>
+    <button class="gc" data-g="tycoon"><b>🏠</b><span>Naija Tycoon</span></button>
   </div>
   <p>Play the computer, or play a friend.</p>
 </div>
@@ -398,7 +400,7 @@ function openGame(id){
       else SFX.p(d.game==='ludo'?'move':d.game==='whot'?'card':'move');
       last=d.state;
       if(!d.state&&seat){GD.cur=null;$('#sTitle').textContent=GN[d.game];$('#stage').innerHTML='<p>Waiting for your friend to set up the board…</p>';show('stagescr');return}
-      openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id});return}
+      openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id,uids:[d.uids.X,d.uids.O]});return}
     const me=d.uids.X===user.uid?'X':'O';
     if(G&&G.b&&G.b.join('')!==d.board)SFX.p('move');
     G={tour:d.tour,mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
@@ -522,7 +524,7 @@ $('#again').onclick=()=>G.mode==='ai'?startAI(G.me):G.mode==='local'?startLocal(
 window.addEventListener('online',()=>{if(!fb)initFB();ui()});
 window.addEventListener('offline',ui);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot'};let pickG='ttt';
+const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot',tod:'Truth or Dare',tycoon:'Naija Tycoon'};let pickG='ttt';
 document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];
   if(pending){if(pickG==='ttt')show('setup');else createGame('X',null,pickG)}
   else if(mpMode){if(pickG==='ttt')show('local');else openStage(pickG,'normal',null,{online:false})}
@@ -533,7 +535,7 @@ function openStage(name,lv,saved,mp){
   GD.cur=name;const st=$('#stage');st.innerHTML='';
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
-  M.start(st,lv,saved,{mp,
+  if(GD.header)GD.header(mp);M.start(st,lv,saved,{mp,
     save:(x,seat,over)=>{if(GD.watch)return;if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
     finish:(res,label,gid)=>{if(GD.watch)return;try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({o:!!(mp&&mp.online),loc:!!(mp&&!mp.online),id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
 $('#sBack').onclick=()=>{if(GD.watch){GD.watch=false;if(G&&G.un)G.un();G=null;$('#stage').style.pointerEvents=''}if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
@@ -555,5 +557,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 ui();initFB();
 </script>
 <script src="social.js"></script>
+<script src="party.js"></script>
+<script src="tycoon.js"></script>
 </body>
 </html>
