@@ -21,6 +21,7 @@ function newState(np,lv){
   return{pl:pl,draw:d,disc:[first],turn:0,pend:{n:0,t:0},want:null,over:null,msg:'Your turn. Match the shape or the number.',lv:lv,id:Date.now()}}
 function top(S){return S.disc[S.disc.length-1]}
 function can(S,c){
+  if(S.gm&&S.gm.length)return false;
   if(S.pend.n>0)return c.n===S.pend.t;
   if(c.n===20)return true;
   if(S.want)return c.s===S.want;
@@ -45,13 +46,15 @@ function play(S,idx,shape){
   else if(c.n===2)S.pend={n:S.pend.n+2,t:2};
   else if(c.n===5)S.pend={n:S.pend.n+3,t:5};
   else if(c.n===8)skip=true;
-  else if(c.n===14){S.pl.forEach(function(o,i){if(i!==S.turn)take(S,o,1)});again=true}
+  else if(c.n===14){S.owner=S.turn;S.gm=[];for(var k=1;k<S.pl.length;k++)S.gm.push((S.turn+k)%S.pl.length);again=true}
   else if(c.n===20){S.want=shape||SHAPES[Math.random()*5|0];S.msg+=' Shape: '+S.want+'.'}
   if(endIfEmpty(S))return;
   if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');return}
   if(p.hand.length===1)S.msg+=' '+p.name+': last card!';
-  if(!again)adv(S,skip)}
+  if(!again)adv(S,skip);
+  if(S.gm&&S.gm.length){S.turn=S.gm[0];S.msg+=' Everyone else: pick one from the market.'}}
 function market(S){
+  if(S.gm&&S.gm.length){var q=S.pl[S.turn];take(S,q,1);S.msg=q.name+' picked from general market.';S.gm.shift();S.turn=S.gm.length?S.gm[0]:S.owner;endIfEmpty(S);return}
   var p=S.pl[S.turn],n=S.pend.n||1,g=take(S,p,n);
   S.msg=p.name+' picked '+g+' card'+(g===1?'':'s')+'.';S.pend={n:0,t:0};if(endIfEmpty(S))return;adv(S,false)}
 function bestShape(hand,skipIdx){
@@ -106,12 +109,15 @@ var CSS='.wmenu{margin:0;font-weight:600;font-size:1.2rem}.wrow{display:flex;gap
 +'.wshape div{background:#fff;border:4px solid #111;border-radius:16px;padding:14px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:320px}'
 +'.wshape p{width:100%;margin:0 0 4px;text-align:center;font-weight:700}'
 +'.wshape button{width:54px;height:54px;border-radius:12px;border:3px solid #111;background:#fff7ea;cursor:pointer;padding:8px}'
-+'.wnew{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:3px solid #111;background:#fff;cursor:pointer}';
++'.wnew{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:3px solid #111;background:#fff;cursor:pointer}'
++'.wc,.wc.whot{background:#fff;border:1px solid #bbb;color:#7d1f2e;overflow:hidden}.wc .n{font:700 19px Georgia,serif;text-align:center}.wc.whot .n{color:#7d1f2e}.wc .n svg{position:static;display:block;transform:none;width:11px;height:11px;margin:1px auto}.wc>svg{width:52px;height:52px;left:60%;top:56%}.wc.whot{font:700 20px Georgia,serif}'
++'.wc.back{background:#7d1f2e;border:4px solid #fff;color:#fff;font:700 18px Georgia,serif;letter-spacing:0}'
++'.wsh{position:fixed;inset:0;z-index:9;background:rgba(40,20,10,.75);display:grid;place-items:center}.wsh .wc{grid-area:1/1;animation:wsh .45s ease-in-out 4}@keyframes wsh{50%{transform:translateX(var(--x)) rotate(var(--r))}}';
 
 function svg(s,fill){return'<svg viewBox="0 0 24 24" fill="'+(fill||COLOR[s])+'">'+SVG[s]+'</svg>'}
 function cardHTML(c){
-  if(c.s==='whot')return'<span class="n n1">20</span>WHOT<span class="n n2">20</span>';
-  return'<span class="n n1">'+c.n+'</span>'+svg(c.s)+'<span class="n n2">'+c.n+'</span>'}
+  if(c.s==='whot')return'<span class="n n1">20</span>Whot<span class="n n2">20</span>';
+  return'<span class="n n1">'+c.n+svg(c.s)+'</span>'+svg(c.s)+'<span class="n n2">'+c.n+svg(c.s)+'</span>'}
 
 function start(stage,lv,saved,api){
   var gen=++GEN,alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='whot'};
@@ -129,13 +135,14 @@ function start(stage,lv,saved,api){
     stage.innerHTML='<div class="wt"><div class="wseats" id="ws"></div><div class="wmid"><button class="wc back" id="wm" aria-label="Pick from market"></button><div class="wc" id="wd"></div></div><div class="wbadge" id="wb" hidden></div><p class="wmsg" id="wg"></p><div class="whand" id="wh"></div><button class="wnew" id="wn">New game</button></div>';
     stage.querySelector('#wm').onclick=humanMarket;
     stage.querySelector('#wn').onclick=function(){busy=false;S=null;menu()};
-    draw()}
+    draw();
+    if(root.GD.shuf!==S.id){root.GD.shuf=S.id;var o=document.createElement('div');o.className='wsh';for(var i=0;i<14;i++)o.innerHTML+='<div class="wc back" style="--x:'+(i%2?90:-90)+'px;--r:'+(i%2?14:-14)+'deg;animation-delay:'+i*.025+'s">Whot</div>';stage.appendChild(o);[0,450,900,1350].forEach(function(t){setTimeout(function(){SFX.p('card')},t)});setTimeout(function(){o.remove()},2200)}}
   function draw(){
     var $=function(i){return stage.querySelector(i)};if(!$('#ws'))return;
     var v=view(),me=S.turn===v&&S.over==null;
     $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+p.name+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
     var t=top(S),d=$('#wd');d.className='wc'+(t.s==='whot'?' whot':'');d.innerHTML=cardHTML(t);
-    var m=$('#wm');m.innerHTML='MARKET<br>'+S.draw.length;m.className='wc back'+(me?' ok':'');
+    var m=$('#wm');m.innerHTML='<span>Whot<br><small>'+S.draw.length+'</small></span>';m.className='wc back'+(me?' ok':'');
     var b=$('#wb'),bt='';
     if(S.pend.n>0)bt='Pending: pick '+S.pend.n+' (or stack a '+S.pend.t+')';
     else if(S.want)bt='Shape wanted: '+svg(S.want,'#fff');
