@@ -102,6 +102,20 @@ const inv=document.createElement('button');inv.className='btn y sm';inv.textCont
 inv.onclick=()=>navigator.clipboard.writeText(G.gid).then(()=>toast('Code copied. Send it to a friend.'),()=>prompt('Watch code',G.gid));
 document.querySelector('#chat').prepend(inv);
 
+/* online rooms: 3 to 6 players */
+GD.room=game=>{
+  const cap={whot:6,tod:6,ludo:4,tycoon:4}[game];if(!cap||!pending||!fb||!user)return false;
+  page('Add more players');const first=pending,pick=new Set();
+  friends().then(fr=>{
+    line('Playing with '+first.name+'. Add up to '+(cap-2)+' more:');
+    fr.filter(f=>f.id!==first.uid).forEach(f=>{const b=btn(f.n,()=>{if(pick.has(f))pick.delete(f);else if(pick.size<cap-2)pick.add(f);b.className='btn '+(pick.has(f)?'y':'w')})});
+    btn('Start game',async()=>{
+      const all=[{uid:user.uid,name:uname||'player'},{uid:first.uid,name:first.name},...[...pick].map(f=>({uid:f.id,name:f.n}))],uids={},names={};
+      all.forEach((p,i)=>{uids[KEYS[i]]=p.uid;names[KEYS[i]]=p.name});
+      try{const r=await fb.fs.addDoc(fb.fs.collection(fb.db,'games'),{players:all.map(p=>p.uid),uids,names,board:'---------',turn:'X',over:false,winner:null,by:user.uid,from:null,game,tour:null,t:Date.now()});pending=null;openGame(r.id)}
+      catch{toast('Could not start the game')}},'y')});
+  return true};
+
 /* floating reactions */
 GD.float=e=>{const s=document.createElement('div');s.textContent=e;s.style.cssText='position:fixed;left:'+(20+Math.random()*60)+'%;bottom:12%;font-size:3.5rem;z-index:20;pointer-events:none';document.body.append(s);
   s.animate([{transform:'scale(.3)',opacity:0},{transform:'translateY(-30vh) scale(1.4)',opacity:1},{transform:'translateY(-60vh) rotate(20deg)',opacity:0}],1800).onfinish=()=>s.remove()};
