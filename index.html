@@ -543,6 +543,7 @@ const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot',tod:'Truth or Da
 document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];
   if(pending){if(pickG==='ttt')show('setup');else if(!GD.room(pickG))createGame('X',null,pickG)}
   else if(mpMode){if(pickG==='ttt')show('local');else openStage(pickG,'normal',null,{online:false})}
+  else if(pickG==='tod')openStage('tod','normal',null,{online:false})
   else show('level')});
 document.querySelectorAll('#level [data-lv]').forEach(b=>b.onclick=()=>{LV=b.dataset.lv;if(pickG==='ttt'){pending=null;show('setup')}else openStage(pickG,LV)});
 function openStage(name,lv,saved,mp){
@@ -550,9 +551,9 @@ function openStage(name,lv,saved,mp){
   GD.cur=name;const st=$('#stage');st.innerHTML='';
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
-  if(GD.header)GD.header(mp);M.start(st,lv,saved,{mp,
+  if(GD.header)GD.header(mp);try{M.start(st,lv,saved,{mp,
     save:(x,seat,over)=>{if(GD.watch)return;if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:KEYS[seat],over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
-    finish:(res,label,gid)=>{if(GD.watch)return;try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({o:!!(mp&&mp.online),loc:!!(mp&&!mp.online),id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
+    finish:(res,label,gid)=>{if(GD.watch)return;try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({o:!!(mp&&mp.online),loc:!!(mp&&!mp.online),id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}catch(e){st.innerHTML='<p>Could not load '+M.title+': '+String(e.message).replace(/</g,'&lt;')+'</p>'}}
 $('#sBack').onclick=()=>{if(GD.watch){GD.watch=false;if(G&&G.un)G.un();G=null;$('#stage').style.pointerEvents=''}if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.gid&&user)openGame(e.data.gid)});
@@ -572,7 +573,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 ui();initFB();
 </script>
 <script src="social.js"></script>
-<script src="party.js"></script>
-<script src="tycoon.js"></script>
+<script src="party.js?v=15"></script>
+<script src="tycoon.js?v=15"></script>
 </body>
 </html>
