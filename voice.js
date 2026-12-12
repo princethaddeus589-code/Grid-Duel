@@ -2,7 +2,11 @@
 (function(){
 /* If calls do not connect on mobile data, add a TURN server to this list:
    {urls:'turn:YOUR_SERVER:3478',username:'NAME',credential:'PASSWORD'} */
-var ICE=[{urls:'stun:stun.l.google.com:19302'}];
+var TURN_API=''; /* BEST FIX: make a free account at metered.ca, then paste its credentials URL here:
+   'https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=YOURKEY' */
+var ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+ {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+async function servers(){if(!TURN_API)return ICE;try{var r=await fetch(TURN_API);var l=await r.json();if(Array.isArray(l)&&l.length)return l}catch(e){}return ICE}
 var pc=null,mic=null,au=null,gid=null,call=null,myId=null,busy=false,run=0,api;
 var $=function(s){return document.querySelector(s)};
 function btn(){
@@ -17,16 +21,16 @@ function stop(tell){
   if(mic){mic.getTracks().forEach(function(t){t.stop()});mic=null}
   if(au)au.srcObject=null;myId=null;btn()}
 function gathered(p){return new Promise(function(ok){if(p.iceGatheringState==='complete')return ok();
-  p.addEventListener('icegatheringstatechange',function(){if(p.iceGatheringState==='complete')ok()});setTimeout(ok,3000)})}
+  p.addEventListener('icegatheringstatechange',function(){if(p.iceGatheringState==='complete')ok()});setTimeout(ok,6000)})}
 async function start(){
   if(busy)return;busy=true;var r=++run,join=btn()?call:null;
   au=au||new Audio();au.autoplay=true;
   try{
     var m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
     if(r!==run){m.getTracks().forEach(function(t){t.stop()});return}
-    mic=m;var p=pc=new RTCPeerConnection({iceServers:ICE});
+    mic=m;var p=pc=new RTCPeerConnection({iceServers:await servers(),iceCandidatePoolSize:4});setTimeout(function(){if(p===pc&&p.connectionState!=='connected')api.toast('Still connecting… both players need a good signal')},15000);
     m.getTracks().forEach(function(t){p.addTrack(t,m)});
-    p.ontrack=function(e){au.srcObject=e.streams[0];au.play().catch(function(){})};
+    p.ontrack=function(e){au.srcObject=e.streams[0];au.play().catch(function(){api.toast('Tap the screen to hear your friend');document.addEventListener('pointerdown',function(){au.play()},{once:true})})};
     p.onconnectionstatechange=function(){if(p!==pc)return;
       if(p.connectionState==='connected')api.toast('Voice connected');
       if(p.connectionState==='failed'){api.toast('Call could not connect. Try Wi-Fi.');stop(true)}};
