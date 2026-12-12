@@ -12,9 +12,9 @@ let gen=0;
 function start(stage,lv,saved,api){const g=++gen,mp=api.mp,on=mp&&mp.online;let S=saved;
  const alive=()=>g===gen&&GD.cur==='tycoon';
  if(!document.getElementById('ty-css')){const s=document.createElement('style');s.id='ty-css';s.textContent=CSS;document.head.append(s)}
- const save=()=>api.save(S,S.t%2,S.win!=null);
+ const save=()=>api.save(S,S.t,S.win!=null);
  const begin=n=>{S={p:[...Array(n)].map((_,i)=>({n:on?mp.names[i]:mp?'Player '+(i+1):i?'Computer '+i:'You',m:1500,pos:0,jail:0,ai:!mp&&i>0})),own:{},h:{},t:0,ph:'roll',d:[1,1],dbl:0,msg:'Roll to start.',id:Date.now()};save();run()};
- if(S)run();else if(on)begin(2);else{stage.innerHTML='<p>How many players?</p>'+[2,3,4].map(n=>`<button class="btn y" data-n="${n}">${n}</button>`).join('');stage.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>begin(+b.dataset.n))}
+ if(S)run();else if(on)begin(mp.names.length);else{stage.innerHTML='<p>How many players?</p>'+[2,3,4].map(n=>`<button class="btn y" data-n="${n}">${n}</button>`).join('');stage.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>begin(+b.dataset.n))}
  const me=()=>S.p[S.t],full=(pos,o)=>set[pos]!=null&&SETS[set[pos]].every(x=>S.own[x]===o);
  function rent(pos){const o=S.own[pos],cnt=a=>a.filter(x=>S.own[x]===o).length;
   if(pos%10===5)return 25<<(cnt([5,15,25,35])-1);if(pos===12||pos===28)return(S.d[0]+S.d[1])*(cnt([12,28])>1?10:4);
