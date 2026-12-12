@@ -35,8 +35,11 @@ function take(S,p,n){
 function endIfEmpty(S){
   if(S.over!=null||S.draw.length||S.disc.length>1)return false;
   var best=0,bs=1e9;
-  S.pl.forEach(function(p,i){var sc=p.hand.length*1000+p.hand.reduce(function(a,c){return a+c.n},0);if(sc<bs){bs=sc;best=i}});
+  S.pl.forEach(function(p,i){var sc=p.hand.length*1000+p.hand.reduce(function(a,c){return a+c.n*(c.s==='star'?2:1)},0);if(sc<bs){bs=sc;best=i}});
   S.over=best;S.msg='The market is empty. '+S.pl[best].name+(best===0?' win':' wins')+' with the fewest cards.';return true}
+var WORDS=['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
+function announce(c,n){return c.n===2||c.n===5?'PICK '+(WORDS[n]||n).toUpperCase()+'!':c.n===1?'HOLD ON!':c.n===8?'SUSPENSION!':c.n===14?'GENERAL MARKET!':c.n===20?'WHOT!':''}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function adv(S,skip){S.turn=(S.turn+1+(skip?1:0))%S.pl.length}
 function play(S,idx,shape){
   var p=S.pl[S.turn],c=p.hand.splice(idx,1)[0],again=false,skip=false;
@@ -48,6 +51,7 @@ function play(S,idx,shape){
   else if(c.n===8)skip=true;
   else if(c.n===14){S.owner=S.turn;S.gm=[];for(var k=1;k<S.pl.length;k++)S.gm.push((S.turn+k)%S.pl.length);again=true}
   else if(c.n===20){S.want=shape||SHAPES[Math.random()*5|0];S.msg+=' Shape: '+S.want+'.'}
+  var an=announce(c,S.pend.n);S.ann=an?{id:Math.random(),t:an}:null;
   if(endIfEmpty(S))return;
   if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');return}
   if(p.hand.length===1)S.msg+=' '+p.name+': last card!';
@@ -112,6 +116,7 @@ var CSS='.wmenu{margin:0;font-weight:600;font-size:1.2rem}.wrow{display:flex;gap
 +'.wnew{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:3px solid #111;background:#fff;cursor:pointer}'
 +'.wc,.wc.whot{background:#fff;border:1px solid #bbb;color:#7d1f2e;overflow:hidden}.wc .n{font:700 19px Georgia,serif;text-align:center}.wc.whot .n{color:#7d1f2e}.wc .n svg{position:static;display:block;transform:none;width:11px;height:11px;margin:1px auto}.wc>svg{width:52px;height:52px;left:60%;top:56%}.wc.whot{font:700 20px Georgia,serif}'
 +'.wc.back{background:#7d1f2e;border:4px solid #fff;color:#fff;font:700 18px Georgia,serif;letter-spacing:0}'
++'.wann{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:12;pointer-events:none;font:900 clamp(2.2rem,12vw,4.4rem)/1 Georgia,serif;color:#fff;text-shadow:0 4px 0 #7d1f2e,0 0 22px #000;animation:wan 1.6s ease-out forwards}@keyframes wan{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}80%{opacity:1}100%{transform:scale(1);opacity:0}}.wdl{position:absolute;transform:translate(-50%,-50%);color:#fff;font-weight:700;font-size:.8rem;text-align:center}.wdl+.wc{}'
 +'.wsh{position:fixed;inset:0;z-index:9;background:rgba(40,20,10,.75);display:grid;place-items:center}.wsh .wc{grid-area:1/1;animation:wsh .45s ease-in-out 4}@keyframes wsh{50%{transform:translateX(var(--x)) rotate(var(--r))}}';
 
 function svg(s,fill){return'<svg viewBox="0 0 24 24" fill="'+(fill||COLOR[s])+'">'+SVG[s]+'</svg>'}
@@ -129,18 +134,35 @@ function start(stage,lv,saved,api){
   if(S){S.lv=lv;build();loop()}else if(on)create(2);else menu();
 
   function menu(){
-    stage.innerHTML='<p class="wmenu">'+(mp?'Opponents (players minus one)':'How many opponents?')+'</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
+    stage.innerHTML='<p class="wmenu">'+(mp?'Opponents (up to 5, so 6 players)':'How many opponents?')+'</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
     [].forEach.call(stage.querySelectorAll('button'),function(b){b.onclick=function(){create(+b.dataset.n)}})}
   function build(){
     stage.innerHTML='<div class="wt"><div class="wseats" id="ws"></div><div class="wmid"><button class="wc back" id="wm" aria-label="Pick from market"></button><div class="wc" id="wd"></div></div><div class="wbadge" id="wb" hidden></div><p class="wmsg" id="wg"></p><div class="whand" id="wh"></div><button class="wnew" id="wn">New game</button></div>';
     stage.querySelector('#wm').onclick=humanMarket;
     stage.querySelector('#wn').onclick=function(){busy=false;S=null;menu()};
     draw();
-    if(root.GD.shuf!==S.id){root.GD.shuf=S.id;var o=document.createElement('div');o.className='wsh';for(var i=0;i<14;i++)o.innerHTML+='<div class="wc back" style="--x:'+(i%2?90:-90)+'px;--r:'+(i%2?14:-14)+'deg;animation-delay:'+i*.025+'s">Whot</div>';stage.appendChild(o);[0,450,900,1350].forEach(function(t){setTimeout(function(){SFX.p('card')},t)});setTimeout(function(){o.remove()},2200)}}
+    if(root.GD.shuf!==S.id){root.GD.shuf=S.id;intro()}}
+  var dealUntil=0;
+  function intro(){
+    var o=document.createElement('div'),n=S.pl.length,v=view(),i,r;o.className='wsh';
+    for(i=0;i<14;i++)o.innerHTML+='<div class="wc back" style="--x:'+(i%2?90:-90)+'px;--r:'+(i%2?14:-14)+'deg;animation-delay:'+i*.025+'s">Whot</div>';
+    stage.appendChild(o);[0,450,900,1350].forEach(function(t){setTimeout(function(){SFX.p('card')},t)});
+    var total=1500+n*6*70+700;dealUntil=Date.now()+total;
+    setTimeout(function(){
+      o.innerHTML='';o.style.display='block';var W=innerWidth,H=innerHeight,P=S.pl.map(function(p,j){var k=(j-v+n)%n,t=(k-1+.5)/Math.max(1,n-1);return k===0?[50,84]:[10+80*t,12+16*(1-Math.sin(Math.PI*t))]});
+      P.forEach(function(p,j){var l=document.createElement('div');l.className='wdl';l.style.left=p[0]+'%';l.style.top=p[1]+'%';l.textContent=S.pl[j].name;o.appendChild(l)});
+      for(r=0;r<6;r++)S.pl.forEach(function(q,j){var c=document.createElement('div'),d=(r*n+j)*70;c.className='wc back';c.style.cssText='position:absolute;left:50%;top:45%;margin:-48px 0 0 -33px;opacity:0';o.appendChild(c);
+        c.animate([{transform:'scale(1)',opacity:1},{transform:'translate('+(P[j][0]-50)/100*W+'px,'+(P[j][1]-45)/100*H+'px) scale(.45) rotate('+(j*37%30-15)+'deg)',opacity:1}],{duration:380,delay:d,fill:'both',easing:'ease-out'});
+        if((r*n+j)%2===0)setTimeout(function(){SFX.p('card')},d)})},1500);
+    setTimeout(function(){o.remove()},total)}
+  function banner(t){var e=document.createElement('div');e.className='wann';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},1700);
+    if(navigator.vibrate)navigator.vibrate(80);
+    try{if(window.speechSynthesis&&!SFX.muted()){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t.toLowerCase().replace('!',''));u.rate=1.05;speechSynthesis.speak(u)}}catch(e2){}}
   function draw(){
+    if(S.ann&&root.GD.ann!==S.ann.id){root.GD.ann=S.ann.id;banner(S.ann.t)}
     var $=function(i){return stage.querySelector(i)};if(!$('#ws'))return;
     var v=view(),me=S.turn===v&&S.over==null;
-    $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+p.name+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
+    $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+esc(p.name)+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
     var t=top(S),d=$('#wd');d.className='wc'+(t.s==='whot'?' whot':'');d.innerHTML=cardHTML(t);
     var m=$('#wm');m.innerHTML='<span>Whot<br><small>'+S.draw.length+'</small></span>';m.className='wc back'+(me?' ok':'');
     var b=$('#wb'),bt='';
@@ -158,12 +180,12 @@ function start(stage,lv,saved,api){
   function loop(){
     if(!alive())return;
     draw();
-    if(mp&&!on&&S.over==null&&open!==S.turn){var c=document.createElement('div');c.className='wshape';c.innerHTML='<div><p>Pass the phone to '+S.pl[S.turn].name+'</p><button class="wnew" style="width:auto;height:auto">Show my cards</button></div>';c.querySelector('button').onclick=function(){open=S.turn;c.remove()};stage.appendChild(c)}
+    if(mp&&!on&&S.over==null&&open!==S.turn){var c=document.createElement('div');c.className='wshape';c.innerHTML='<div><p>Pass the phone to '+esc(S.pl[S.turn].name)+'</p><button class="wnew" style="width:auto;height:auto">Show my cards</button></div>';c.querySelector('button').onclick=function(){open=S.turn;c.remove()};stage.appendChild(c)}
     if(S.over!=null){
       api.finish(S.over===view()?'win':'loss','Whot: '+S.pl[S.over].name+' won',S.id);
       var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;open=-1;create(S.pl.length)}}
       return}
-    if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},1000)}}
+    if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},Math.max(1000,dealUntil-Date.now()+400))}}
   function done(){SFX.p('card');save();loop()}
   function aiGo(){
     var a=aiAct(S,S.lv);
