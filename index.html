@@ -219,7 +219,7 @@ const LN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]])return l;return null};
 let mpMode=false,LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
 
-function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));$('#vb').hidden=$('#cb').hidden;if($('#cb').hidden){$('#chat').hidden=true;if(window.VOICE&&user)VOICE.stop()}if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
+function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));$('#vb').hidden=$('#cb').hidden||!!(G&&G.room);if($('#cb').hidden){$('#chat').hidden=true;if(window.VOICE&&user)VOICE.stop()}if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 function row(t,b,fn,sub){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=t;r.append(s);
   if(b){const x=document.createElement('button');x.className='btn y sm';x.textContent=b;x.onclick=fn;r.append(x)}
@@ -234,7 +234,7 @@ async function initFB(){
   try{
     const B='https://www.gstatic.com/firebasejs/10.12.2/';
     const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
-    const app=a.initializeApp(CONFIG);
+    const app=a.getApps().length?a.getApp():a.initializeApp(CONFIG);
     fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
     au.getRedirectResult(fb.auth).catch(()=>{});
     au.onAuthStateChanged(fb.auth,onAuth);
@@ -380,7 +380,7 @@ async function loadFriends(){
 function renderActive(){
   const A=$('#gList');A.innerHTML='';
   Object.entries(games).filter(([,g])=>!g.over).sort((a,b)=>b[1].t-a[1].t).forEach(([id,g])=>{
-    const m=myMark(g),opp=g.names[m==='X'?'O':'X'],mine=g.turn===m;
+    const m=myMark(g),opp=others(g,m),mine=g.turn===m;
     const r=row(GN[g.game||'ttt']+' vs '+opp+(mine?' · your turn':''),mine?'Play':'Open',()=>openGame(id)),x=document.createElement('button');
     x.className='btn w sm';x.textContent=g.by===user.uid?'✖ Cancel':'✖ Decline';x.onclick=()=>cancelGame(id);r.append(x);A.append(r)});
   if(!A.children.length)A.append(row('No active games.'))}
@@ -401,14 +401,14 @@ function openGame(id){
       if(open){GD.cur=null;$('#stage').innerHTML='';show('friends');renderActive()}
       if(d.cancelledBy!==user.uid)toast('Your friend cancelled the game')}return}
     chatIn(d.chat||[],id);VOICE.on(d.call||null,id);themeIn(d.theme);
-    if(d.game&&d.game!=='ttt'){const seat=d.uids.X===user.uid?0:1;
-      if(first){first=false;G={un,gid:id,tour:d.tour};GD.online=id;pickG=d.game;last=null}
+    if(d.game&&d.game!=='ttt'){const ks=KEYS.filter(k=>d.uids[k]),seat=Math.max(0,ks.indexOf(myMark(d)));
+      if(first){first=false;G={un,gid:id,tour:d.tour,room:Object.keys(d.uids).length>2};GD.online=id;pickG=d.game;last=null}
       else if(d.state===last)return;
       else if(d.state===G.sent){last=d.state;return}
       else SFX.p(d.game==='ludo'?'move':d.game==='whot'?'card':'move');
       last=d.state;
       if(!d.state&&seat){GD.cur=null;$('#sTitle').textContent=GN[d.game];$('#stage').innerHTML='<p>Waiting for your friend to set up the board…</p>';show('stagescr');return}
-      openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:[d.names.X,d.names.O],id,uids:[d.uids.X,d.uids.O]});return}
+      openStage(d.game,'normal',d.state?JSON.parse(d.state):null,{online:true,seat,names:ks.map(k=>d.names[k]),id,uids:ks.map(k=>d.uids[k])});return}
     const me=d.uids.X===user.uid?'X':'O';
     if(G&&G.b&&G.b.join('')!==d.board)SFX.p('move');
     G={tour:d.tour,mode:'online',gid:id,id,un,me,oppName:d.names[me==='X'?'O':'X'],oppUid:d.uids[me==='X'?'O':'X'],xUid:d.uids.X,b:d.board.split(''),turn:d.turn,over:d.over,winner:d.winner};
@@ -470,7 +470,7 @@ function noAuth(){if(restore){restore=null;if(cur==='friends'||cur==='game'){G=n
 function doRestore(){const r=restore;restore=null;if(!r)return;if(r.og)openGame(r.og);else if(r.f)loadFriends()}
 
 /* ===== Live updates and notifications ===== */
-const myMark=g=>g.uids.X===user.uid?'X':'O';
+const KEYS=['X','O','C','D','E','F'],myMark=g=>KEYS.find(k=>g.uids[k]===user.uid)||'O',others=(g,m)=>KEYS.filter(k=>k!==m&&g.names[k]).map(k=>g.names[k]).join(', ');
 function stopListen(){if(gUn){gUn();gUn=null}}
 function listenGames(){
   stopListen();const {fs,db}=fb;let first=true;
@@ -481,7 +481,7 @@ function listenGames(){
       games[id]=d;if(!first&&d.cancelled&&old&&!old.cancelled&&d.cancelledBy!==user.uid&&!(G&&G.gid===id))toast('A challenge was cancelled');
       if(first||d.over)return;
       if(ch.type==='added'&&d.from&&d.by!==user.uid&&G&&G.gid===d.from){openGame(id);return}
-      const m=myMark(d),opp=d.names[m==='X'?'O':'X'];
+      const m=myMark(d),opp=others(d,m);
       if(ch.type==='added'&&d.by&&d.by!==user.uid)notify('New challenge',opp+' challenged you to a game.',id);
       else if(ch.type==='modified'&&old&&old.turn!==d.turn&&d.turn===m&&!(G&&G.gid===id))notify('Your turn','vs '+opp+': make your move.',id)});
     first=false;ui();if(cur==='friends')renderActive()},()=>{})}
@@ -521,7 +521,11 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{pending=null;sh
 document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>pending?createGame(t.dataset.m):startAI(t.dataset.m));
 $('#bAI').onclick=()=>{pending=null;mpMode=false;show('games')};
 $('#bOn').onclick=()=>show('mode');
-$('#mOnline').onclick=()=>{if(!fb||!navigator.onLine)return toast('You are offline. Use "On this phone", or connect to play online.');if(!user){toast('Log in to play online');return show('auth')}show('friends')};
+window.addEventListener('online',()=>{if(!fb)initFB()});
+$('#mOnline').onclick=async()=>{
+  if(!navigator.onLine)return toast('You are offline. Use "On this phone", or connect to play online.');
+  if(!fb){toast('Connecting…');await initFB();await new Promise(r=>setTimeout(r,1500));if(!fb)return toast('Could not reach the game server ('+fbErr+'). Try again in a moment.')}
+if(!user){toast('Log in to play online');return show('auth')}show('friends')};
 $('#mLocal').onclick=()=>{pending=null;mpMode=true;show('games')};
 $('#lGo').onclick=()=>startLocal($('#nX').value.trim()||'Player 1',$('#nO').value.trim()||'Player 2');
 $('#bHist').onclick=()=>show('history');
@@ -537,7 +541,7 @@ window.addEventListener('offline',ui);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const GN={ttt:'Grid Duel',chess:'Chess',ludo:'Ludo',whot:'Whot',tod:'Truth or Dare',tycoon:'Naija Tycoon'};let pickG='ttt';
 document.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{pickG=b.dataset.g;$('#lvT').textContent=GN[pickG];
-  if(pending){if(pickG==='ttt')show('setup');else createGame('X',null,pickG)}
+  if(pending){if(pickG==='ttt')show('setup');else if(!GD.room(pickG))createGame('X',null,pickG)}
   else if(mpMode){if(pickG==='ttt')show('local');else openStage(pickG,'normal',null,{online:false})}
   else show('level')});
 document.querySelectorAll('#level [data-lv]').forEach(b=>b.onclick=()=>{LV=b.dataset.lv;if(pickG==='ttt'){pending=null;show('setup')}else openStage(pickG,LV)});
@@ -547,7 +551,7 @@ function openStage(name,lv,saved,mp){
   $('#sTitle').textContent=M.title+' · '+lv[0].toUpperCase()+lv.slice(1);
   show('stagescr');
   if(GD.header)GD.header(mp);M.start(st,lv,saved,{mp,
-    save:(x,seat,over)=>{if(GD.watch)return;if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:seat?'O':'X',over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
+    save:(x,seat,over)=>{if(GD.watch)return;if(mp&&mp.online){if(G)G.sent=JSON.stringify(x);fb.fs.updateDoc(fb.fs.doc(fb.db,'games',mp.id),{state:JSON.stringify(x),turn:KEYS[seat],over,t:Date.now()}).catch(()=>toast('Move not sent. Check your connection.'));return}if(mp)return;try{localStorage.setItem('gd_game',JSON.stringify({n:name,l:lv,s:x}))}catch{}persist()},
     finish:(res,label,gid)=>{if(GD.watch)return;try{localStorage.removeItem('gd_game')}catch{}persist();saveGame({o:!!(mp&&mp.online),loc:!!(mp&&!mp.online),id:'g'+name+(gid||Date.now()),mode:name,label,result:res,opp:'',me:'',t:Date.now(),u:user?user.uid:''})}})}
 $('#sBack').onclick=()=>{if(GD.watch){GD.watch=false;if(G&&G.un)G.un();G=null;$('#stage').style.pointerEvents=''}if(GD.online){if(G&&G.un)G.un();G=null;GD.online=null}GD.cur=null;try{localStorage.removeItem('gd_game')}catch{}$('#stage').innerHTML='';show('games')};
 $('#nBtn').onclick=()=>Notification.requestPermission().then(nState);
