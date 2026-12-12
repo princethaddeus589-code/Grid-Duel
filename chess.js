@@ -187,9 +187,8 @@ function start(stage,lv,saved,api){
   var save=function(){api.save(G,G.S.t==='w'?0:1,!!G.over)};
   var who=function(t){return on?mp.names[t==='w'?0:1]:t==='w'?'White':'Black'};
   css('chess-css',CSS);
-  if(G){G.lv=lv;ui()}else if(mp)newGame('w');else menu();
 
-  var tc=G?G.tc:[10,0];
+  var tc=G&&G.tc!==undefined?G.tc:[10,0];
   function menu(){
     var T=[['No clock',null],['5+3',[5,3]],['10+0',[10,0]],['15+10',[15,10]]];
     stage.innerHTML='<p class="cm">Time control</p><div class="cbtn">'+T.map(function(t,i){return'<button data-t="'+i+'">'+t[0]+'</button>'}).join('')+'</div><p class="cm">'+(mp?'Ready?':'Play as')+'</p><div class="cmrow">'+(mp?'<button class="cb1" data-s="w">Start game</button>':'<button class="cb1" data-s="w">White</button><button class="cb1" data-s="b">Black</button>')+'</div>'+(mp?'':'<div class="cmrow"><button class="cb1" id="learn">🎓 Learn with a coach</button></div>');
@@ -286,6 +285,7 @@ function start(stage,lv,saved,api){
     do{var h=G.hist.pop();G.S=h.S;G.last=h.last}while(G.hist.length&&G.S.t!==G.side);
     G.over=null;sel=null;tg=[];draw();api.save(G);
     if(G.S.t!==G.side)aiMove()}
+if(G){G.lv=lv;ui()}else menu();
 }
 
 var API={title:'Chess',css:function(){css('chess-css',CSS)},piece:piece,defs:DEFS,start:start,E:{initial:initial,fromFEN:fromFEN,legal:legal,apply:apply,perft:perft,status:status,think:think,inCheck:inCheck}};
