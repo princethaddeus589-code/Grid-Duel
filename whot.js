@@ -131,7 +131,6 @@ function start(stage,lv,saved,api){
   var save=function(){api.save(S,S.turn,S.over!=null)};
   function create(n){S=newState(n,lv);if(mp){S.pl.forEach(function(p,i){p.ai=false;p.name=on?mp.names[i]:'Player '+(i+1)});S.msg=S.pl[0].name+' starts. Match the shape or number.'}save();build();loop()}
   css('whot-css',CSS);
-  if(S){S.lv=lv;build();loop()}else if(on)create(2);else menu();
 
   function menu(){
     stage.innerHTML='<p class="wmenu">'+(mp?'Opponents (up to 5, so 6 players)':'How many opponents?')+'</p><div class="wrow"><button class="btn c" data-n="2">1</button><button class="btn y" data-n="3">2</button><button class="btn" data-n="4">3</button></div>';
@@ -204,6 +203,7 @@ function start(stage,lv,saved,api){
     o.innerHTML='<div><p>Choose a shape</p>'+SHAPES.map(function(s){return'<button data-s="'+s+'" aria-label="'+s+'">'+svg(s)+'</button>'}).join('')+'</div>';
     [].forEach.call(o.querySelectorAll('button'),function(b){b.onclick=function(){o.remove();play(S,i,b.dataset.s);done()}});
     stage.appendChild(o)}
+if(S){S.lv=lv;build();loop()}else if(on)create(mp.names.length);else menu();
 }
 
 var API={title:'Whot',start:start,E:{newState:newState,can:can,play:play,market:market,aiAct:aiAct,top:top}};
