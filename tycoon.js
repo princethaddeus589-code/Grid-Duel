@@ -14,7 +14,6 @@ function start(stage,lv,saved,api){const g=++gen,mp=api.mp,on=mp&&mp.online;let 
  if(!document.getElementById('ty-css')){const s=document.createElement('style');s.id='ty-css';s.textContent=CSS;document.head.append(s)}
  const save=()=>api.save(S,S.t,S.win!=null);
  const begin=n=>{S={p:[...Array(n)].map((_,i)=>({n:on?mp.names[i]:mp?'Player '+(i+1):i?'Computer '+i:'You',m:1500,pos:0,jail:0,ai:!mp&&i>0})),own:{},h:{},t:0,ph:'roll',d:[1,1],dbl:0,msg:'Roll to start.',id:Date.now()};save();run()};
- if(S)run();else if(on)begin(mp.names.length);else{stage.innerHTML='<p>How many players?</p>'+[2,3,4].map(n=>`<button class="btn y" data-n="${n}">${n}</button>`).join('');stage.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>begin(+b.dataset.n))}
  const me=()=>S.p[S.t],full=(pos,o)=>set[pos]!=null&&SETS[set[pos]].every(x=>S.own[x]===o);
  function rent(pos){const o=S.own[pos],cnt=a=>a.filter(x=>S.own[x]===o).length;
   if(pos%10===5)return 25<<(cnt([5,15,25,35])-1);if(pos===12||pos===28)return(S.d[0]+S.d[1])*(cnt([12,28])>1?10:4);
@@ -48,6 +47,7 @@ function start(stage,lv,saved,api){const g=++gen,mp=api.mp,on=mp&&mp.online;let 
   stage.innerHTML='<div class="ty">'+h+`<div class="tym"><h3>NAIJA TYCOON</h3><div class="tyd">${'⚀⚁⚂⚃⚄⚅'[S.d[0]-1]} ${'⚀⚁⚂⚃⚄⚅'[S.d[1]-1]}</div><div>${esc(S.win!=null?S.p[S.win].n+' wins!':S.msg)}</div>${act}</div></div><p>`+S.p.map((q,j)=>`${j===S.t?'▶ ':''}${TOK[j]} ${esc(q.n)} ₦${q.m}${q.out?' (out)':''}`).join('<br>')+'</p>'+(mine?builds().map(b=>`<button class="btn w sm" data-b="${b}">Build ${NM[b]} ₦${cost(b)}</button>`).join(''):'');
   const on1=(q,f)=>{const e=stage.querySelector(q);if(e)e.onclick=f};on1('#r',roll);on1('#b',buy);on1('#e',end);
   stage.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(+b.dataset.b));
-  stage.querySelectorAll('[data-i]').forEach(c=>c.onclick=()=>{const i=+c.dataset.i;toast(NM[i]+(price[i]?' · ₦'+price[i]+(S.own[i]!=null?' · '+S.p[S.own[i]].n+' · rent ₦'+rent(i):''):''))})}}
+  stage.querySelectorAll('[data-i]').forEach(c=>c.onclick=()=>{const i=+c.dataset.i;toast(NM[i]+(price[i]?' · ₦'+price[i]+(S.own[i]!=null?' · '+S.p[S.own[i]].n+' · rent ₦'+rent(i):''):''))})}
+if(S)run();else if(on)begin(mp.names.length);else{stage.innerHTML='<p>How many players?</p>'+[2,3,4].map(n=>`<button class="btn y" data-n="${n}">${n}</button>`).join('');stage.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>begin(+b.dataset.n))}}
 GD.mods.tycoon={title:'Naija Tycoon',start};
 })();
