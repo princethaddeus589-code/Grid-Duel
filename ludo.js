@@ -85,11 +85,11 @@ function start(stage,lv,saved,api){
   var gen=++GEN,mp=api.mp,online=mp&&mp.online,S=saved||null,busy=false,els={};
   var alive=function(){return gen===GEN&&root.GD&&root.GD.cur==='ludo'};
   if(!document.getElementById('ludo-css')){var st=document.createElement('style');st.id='ludo-css';st.textContent=CSS;document.head.appendChild(st)}
-  var mySeat=online?(mp.seat?1:3):HUMAN;
-  var isHuman=function(c){return online?c===mySeat:mp?true:c===HUMAN};
-  var nm=function(c){return online?mp.names[c===3?0:1]:!mp&&c===HUMAN?'You':NAMES[c]};
-  var save=function(){api.save(S,S.turn===3?0:1,S.win!=null)};
-  if(S){build();loop()}else if(online)fresh(2);else menu();
+  var seatOf=function(c){return S.act.length-1-S.act.indexOf(c)};
+  var isHuman=function(c){return online?seatOf(c)===mp.seat:mp?true:c===HUMAN};
+  var nm=function(c){return online?mp.names[seatOf(c)]:!mp&&c===HUMAN?'You':NAMES[c]};
+  var save=function(){api.save(S,online?seatOf(S.turn):0,S.win!=null)};
+  if(S){build();loop()}else if(online)fresh(mp.names.length);else menu();
   function fresh(n){S=newState(n,lv);S.d=[];save();build();loop()}
   function menu(){
     stage.innerHTML='<p>'+(mp?'How many players?':'How many opponents?')+'</p>'+[2,3,4].map(function(n){return'<button class="btn y" data-n="'+n+'">'+(mp?n:n-1)+'</button>'}).join('');
