@@ -74,8 +74,8 @@ var CSS='.lw{width:min(94vw,440px);padding:12px;border-radius:10px;background:re
 +'.ldrow{display:flex;gap:44px;justify-content:center;align-items:center;width:min(94vw,440px);height:132px;border-radius:18px;border:8px solid #8a5a2b;background:radial-gradient(circle,#1f8a55,#0d4f30);box-shadow:inset 0 6px 16px rgba(0,0,0,.55),0 8px 14px rgba(0,0,0,.3);touch-action:none}'
 +'.ldie{position:relative;width:56px;height:56px;padding:0;border:0;background:none;cursor:grab;perspective:400px}'
 +'.ldie:after{content:"";position:absolute;left:-4px;right:-10px;bottom:-14px;height:14px;border-radius:50%;background:rgba(0,0,0,.4);filter:blur(5px)}'
-+'.ltilt,.lcube{position:absolute;inset:0;transform-style:preserve-3d}.ltilt{transform:rotateX(-22deg) rotateY(-18deg);z-index:1}'
-+'.lface{position:absolute;inset:0;border-radius:11px;background:radial-gradient(circle at 30% 25%,#fff,#f1ead9 60%,#cfc5ad);box-shadow:inset 0 0 5px rgba(90,70,40,.45);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;backface-visibility:hidden}'
++'.ltilt,.lcube{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}.ltilt{transform:rotateX(-22deg) rotateY(-18deg);z-index:1}'
++'.lface{position:absolute;inset:0;border-radius:11px;background:radial-gradient(circle at 30% 25%,#fff,#f1ead9 60%,#cfc5ad);box-shadow:inset 0 0 5px rgba(90,70,40,.45);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;backface-visibility:hidden;-webkit-backface-visibility:hidden}'
 +'.lface i{border-radius:50%;margin:1px}.lface i.p{background:radial-gradient(circle at 60% 65%,#444,#050505);box-shadow:inset 0 2px 2px #000,0 1px 0 #fff}'
 +'.lcore{position:absolute;inset:3px;background:#d8ceb6;border-radius:8px}'
 +'.ldie.sel .lface{box-shadow:inset 0 0 0 3px #f6a21e}.ldie.used{opacity:.35}'
@@ -89,7 +89,6 @@ function start(stage,lv,saved,api){
   var isHuman=function(c){return online?seatOf(c)===mp.seat:mp?true:c===HUMAN};
   var nm=function(c){return online?mp.names[seatOf(c)]:!mp&&c===HUMAN?'You':NAMES[c]};
   var save=function(){api.save(S,online?seatOf(S.turn):0,S.win!=null)};
-  if(S){build();loop()}else if(online)fresh(mp.names.length);else menu();
   function fresh(n){S=newState(n,lv);S.d=[];save();build();loop()}
   function menu(){
     stage.innerHTML='<p>'+(mp?'How many players?':'How many opponents?')+'</p>'+[2,3,4].map(function(n){return'<button class="btn y" data-n="'+n+'">'+(mp?n:n-1)+'</button>'}).join('');
@@ -163,6 +162,7 @@ function start(stage,lv,saved,api){
     SFX.p(ev.cap?'capture':'move');save();if(S.win!=null)return loop();step()}
   function end(){
     busy=false;nextTurn(S,S.six);S.msg=S.six?'Double six, roll again!':'';S.d=[];S.ph='roll';save();loop()}
+  if(S){S.d=S.d||[];S.shown=S.shown||[6,5];if(S.ph==='move'&&!S.d.some(Boolean))S.ph='roll';build();loop()}else if(online)fresh(mp.names.length);else menu();
 }
 
 var API={title:'Ludo',start:start,E:{newState:newState,legalMoves:legalMoves,doMove:doMove,nextTurn:nextTurn,aiPick:aiPick,PATH:PATH,HOME:HOME,START:START}};
