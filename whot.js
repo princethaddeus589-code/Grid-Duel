@@ -52,7 +52,7 @@ function play(S,idx,shape){
   if(left===0)L.push('CHECK UP!');else if(left===1)L.push('LAST CARD!');else if(left===2)L.push('WARNING! TWO CARDS LEFT');
   S.ann=L.length?{id:Math.random(),t:L}:null;
   if(endIfEmpty(S)){S.ann={id:Math.random(),t:L.concat('CHECK UP!')};return}
-  if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');return}
+  if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');S.wins=S.wins||S.pl.map(function(){return 0});S.wins[S.turn]++;var lo=0,mx=-1;S.pl.forEach(function(q,i){if(i!==S.turn&&q.hand.length>mx){mx=q.hand.length;lo=i}});S.loser=lo;return}
   if(p.hand.length===1)S.msg+=' '+p.name+': last card!';
   if(!again)adv(S,skip);
   if(S.gm&&S.gm.length){S.turn=S.gm[0];S.msg+=' Everyone else: pick one from the market.'}}
@@ -115,6 +115,8 @@ var CSS='.wmenu{margin:0;font-weight:600;font-size:1.2rem}.wrow{display:flex;gap
 +'.wnew{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:3px solid #111;background:#fff;cursor:pointer}'
 +'.wc,.wc.whot{background:#fff;border:1px solid #bbb;color:#7d1f2e;overflow:hidden}.wc .n{font:700 19px Georgia,serif;text-align:center}.wc.whot .n{color:#7d1f2e}.wc .n svg{position:static;display:block;transform:none;width:11px;height:11px;margin:1px auto}.wc>svg{width:52px;height:52px;left:60%;top:56%}.wc.whot{font:700 20px Georgia,serif}'
 +'.wc.back{background:#7d1f2e;border:4px solid #fff;color:#fff;font:700 18px Georgia,serif;letter-spacing:0}'
++'.wgo{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}.wgp{width:min(92vw,360px);background:linear-gradient(#00b4b0,#007a78 12%,#006a6a);border:4px solid #004d4d;border-radius:28px;padding:16px;text-align:center;color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.5);position:relative;font-weight:700}.wgt{display:block;font:900 2rem Georgia,serif;color:#ffe600;text-shadow:0 3px 0 #7a6a00}.wgx{position:absolute;right:12px;top:12px;width:34px;height:34px;border-radius:10px;border:2px solid #fff;background:#d8252b;color:#fff;font-size:1rem}.wgw{font:900 1.4rem Georgia,serif;color:#35ff3c;text-shadow:0 2px 0 #0a5a0a;margin:12px 0}'
++'.wgr{display:flex;align-items:center;gap:12px;background:#005555;border:2px solid #0fcf8a;border-radius:999px;padding:6px 16px 6px 8px;margin:8px 0;font-size:1.1rem}.wgr span{flex:1;text-align:left}.wgr em{font-style:normal;color:#ffd54a}.wgp small{display:block;margin:10px 0}.wgk{width:70px;height:70px;border-radius:50%;border:4px solid #0a3a6a;background:radial-gradient(circle at 35% 30%,#6fd4ff,#1782d6);color:#fff;font-size:1.3rem;box-shadow:0 5px 0 #0a3a6a}'
 +'.wann{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:12;pointer-events:none;font:900 clamp(2.2rem,12vw,4.4rem)/1 Georgia,serif;color:#fff;text-shadow:0 4px 0 #7d1f2e,0 0 22px #000;animation:wan 1.6s ease-out forwards}@keyframes wan{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}80%{opacity:1}100%{transform:scale(1);opacity:0}}.wdl{position:absolute;transform:translate(-50%,-50%);color:#fff;font-weight:700;font-size:.8rem;text-align:center}.wdl+.wc{}'
 +'.wsh{position:fixed;inset:0;z-index:9;background:rgba(40,20,10,.75);display:grid;place-items:center}.wsh .wc{grid-area:1/1;animation:wsh .45s ease-in-out 4}@keyframes wsh{50%{transform:translateX(var(--x)) rotate(var(--r))}}';
 
@@ -128,7 +130,7 @@ function start(stage,lv,saved,api){
   var S=saved||null,busy=false,mp=api.mp,on=mp&&mp.online,open=-1;
   var view=function(){return on?mp.seat:mp?S.turn:0};
   var save=function(){api.save(S,S.turn,S.over!=null)};
-  function create(n){S=newState(n,lv);if(mp){S.pl.forEach(function(p,i){p.ai=false;p.name=on?mp.names[i]:'Player '+(i+1)});S.msg=S.pl[0].name+' starts. Match the shape or number.'}save();build();loop()}
+  function create(n,prev){S=newState(n,lv);if(mp){S.pl.forEach(function(p,i){p.ai=false;p.name=on?mp.names[i]:'Player '+(i+1)});S.msg=S.pl[0].name+' starts. Match the shape or number.'}if(prev){S.wins=prev.wins;S.turn=prev.loser||0;S.msg=S.pl[S.turn].name+' starts: the loser goes first.'}save();build();loop()}
   css('whot-css',CSS);
 
   function menu(){
@@ -156,6 +158,17 @@ function start(stage,lv,saved,api){
   function banner(t){var e=document.createElement('div');e.className='wann';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},1650);
     if(navigator.vibrate)navigator.vibrate(80);
     try{if(window.speechSynthesis&&!SFX.muted()){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t.toLowerCase().replace('!',''));u.rate=1.05;speechSynthesis.speak(u)}}catch(e2){}}
+  var dismissed=0;
+  function gameOver(){
+    if(dismissed===S.id||document.querySelector('.wgo'))return;
+    var o=document.createElement('div'),w=S.wins||[],ord=S.pl.map(function(p,i){return i}).sort(function(a,b){return(w[b]||0)-(w[a]||0)}),G=root.GD;
+    o.className='wgo';
+    o.innerHTML='<div class="wgp"><b class="wgt">Game Over</b><button class="wgx" aria-label="Close">✕</button><p class="wgw">'+esc(S.pl[S.over].name)+' is the Winner</p>'+
+      ord.map(function(i){var me=on?i===mp.seat:!mp&&i===0;return'<div class="wgr">'+(G.face?G.face(G.avOf(on?mp.uids[i]:null,S.pl[i].name,me),46):'')+'<span>'+esc(S.pl[i].name)+'</span><em>★ '+(w[i]||0)+'</em></div>'}).join('')+
+      '<small>'+esc(S.pl[S.loser||0].name)+' starts the next round.</small><button class="wgk" aria-label="Next round">▶ Next round</button></div>';
+    o.querySelector('.wgx').onclick=function(){dismissed=S.id;o.remove()};
+    o.querySelector('.wgk').onclick=function(){o.remove();busy=false;open=-1;create(S.pl.length,S)};
+    document.body.appendChild(o);SFX.p('win')}
   function banners(l,i){if(i>=l.length)return;banner(l[i]);setTimeout(function(){banners(l,i+1)},1600)}
   function draw(){
     if(S.ann&&root.GD.ann!==S.ann.id){root.GD.ann=S.ann.id;banners([].concat(S.ann.t),0)}
@@ -182,8 +195,8 @@ function start(stage,lv,saved,api){
     if(mp&&!on&&S.over==null&&open!==S.turn){var c=document.createElement('div');c.className='wshape';c.innerHTML='<div><p>Pass the phone to '+esc(S.pl[S.turn].name)+'</p><button class="wnew" style="width:auto;height:auto">Show my cards</button></div>';c.querySelector('button').onclick=function(){open=S.turn;c.remove()};stage.appendChild(c)}
     if(S.over!=null){
       api.finish(S.over===view()?'win':'loss','Whot: '+S.pl[S.over].name+' won',S.id);
-      var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;open=-1;create(S.pl.length)}}
-      return}
+      var nb=stage.querySelector('#wn');if(nb){nb.textContent='Rematch';nb.onclick=function(){busy=false;open=-1;create(S.pl.length,S)}}
+      gameOver();return}
     if(S.pl[S.turn].ai){busy=true;setTimeout(function(){if(!alive())return;busy=false;aiGo()},Math.max(1000,dealUntil-Date.now()+400))}}
   function done(){SFX.p('card');save();loop()}
   function aiGo(){
