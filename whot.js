@@ -32,11 +32,8 @@ function take(S,p,n){
     if(!S.draw.length){if(S.disc.length<=1)break;var t=S.disc.pop();S.draw=shuffle(S.disc);S.disc=[t]}
     p.hand.push(S.draw.pop());g++}
   return g}
-function endIfEmpty(S){
-  if(S.over!=null||S.draw.length||S.disc.length>1)return false;
-  var best=0,bs=1e9;
-  S.pl.forEach(function(p,i){var sc=p.hand.length*1000+p.hand.reduce(function(a,c){return a+c.n*(c.s==='star'?2:1)},0);if(sc<bs){bs=sc;best=i}});
-  S.ann={id:Math.random(),t:['CHECK UP!']};S.over=best;S.msg='The market is empty. '+S.pl[best].name+(best===0?' win':' wins')+' with the fewest cards.';return true}
+/* The game never ends when the market runs out: used cards are reshuffled (see take). Play continues until a player empties their hand. */
+function endIfEmpty(S){return false}
 var WORDS=['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
 function announce(c,n){return c.n===2||c.n===5?'PICK '+(WORDS[n]||n).toUpperCase()+'!':c.n===1?'HOLD ON!':c.n===8?'SUSPENSION!':c.n===14?'GENERAL MARKET!':c.n===20?'WHOT!':''}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
@@ -166,7 +163,7 @@ function start(stage,lv,saved,api){
     var v=view(),me=S.turn===v&&S.over==null;
     $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+esc(p.name)+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
     var t=top(S),d=$('#wd');d.className='wc'+(t.s==='whot'?' whot':'');d.innerHTML=cardHTML(t);
-    var m=$('#wm');m.innerHTML='<span>Whot<br><small>'+S.draw.length+'</small></span>';m.className='wc back'+(me?' ok':'');
+    var m=$('#wm');m.innerHTML='<span>Whot<br><small>'+(S.draw.length||(S.disc.length>1?'↻':0))+'</small></span>';m.className='wc back'+(me?' ok':'');
     var b=$('#wb'),bt='';
     if(S.pend.n>0)bt='Pending: pick '+S.pend.n+' (or stack a '+S.pend.t+')';
     else if(S.want)bt='Shape wanted: '+svg(S.want,'#fff');
