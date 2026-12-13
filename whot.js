@@ -36,7 +36,7 @@ function endIfEmpty(S){
   if(S.over!=null||S.draw.length||S.disc.length>1)return false;
   var best=0,bs=1e9;
   S.pl.forEach(function(p,i){var sc=p.hand.length*1000+p.hand.reduce(function(a,c){return a+c.n*(c.s==='star'?2:1)},0);if(sc<bs){bs=sc;best=i}});
-  S.over=best;S.msg='The market is empty. '+S.pl[best].name+(best===0?' win':' wins')+' with the fewest cards.';return true}
+  S.ann={id:Math.random(),t:['CHECK UP!']};S.over=best;S.msg='The market is empty. '+S.pl[best].name+(best===0?' win':' wins')+' with the fewest cards.';return true}
 var WORDS=['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
 function announce(c,n){return c.n===2||c.n===5?'PICK '+(WORDS[n]||n).toUpperCase()+'!':c.n===1?'HOLD ON!':c.n===8?'SUSPENSION!':c.n===14?'GENERAL MARKET!':c.n===20?'WHOT!':''}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
@@ -51,8 +51,10 @@ function play(S,idx,shape){
   else if(c.n===8)skip=true;
   else if(c.n===14){S.owner=S.turn;S.gm=[];for(var k=1;k<S.pl.length;k++)S.gm.push((S.turn+k)%S.pl.length);again=true}
   else if(c.n===20){S.want=shape||SHAPES[Math.random()*5|0];S.msg+=' Shape: '+S.want+'.'}
-  var an=announce(c,S.pend.n);S.ann=an?{id:Math.random(),t:an}:null;
-  if(endIfEmpty(S))return;
+  var L=[],an=announce(c,S.pend.n),left=p.hand.length;if(an)L.push(an);
+  if(left===0)L.push('CHECK UP!');else if(left===1)L.push('LAST CARD!');else if(left===2)L.push('WARNING! TWO CARDS LEFT');
+  S.ann=L.length?{id:Math.random(),t:L}:null;
+  if(endIfEmpty(S)){S.ann={id:Math.random(),t:L.concat('CHECK UP!')};return}
   if(p.hand.length===0){S.over=S.turn;S.msg=p.name+(S.turn===0?' win!':' wins!');return}
   if(p.hand.length===1)S.msg+=' '+p.name+': last card!';
   if(!again)adv(S,skip);
@@ -154,11 +156,12 @@ function start(stage,lv,saved,api){
         c.animate([{transform:'scale(1)',opacity:1},{transform:'translate('+(P[j][0]-50)/100*W+'px,'+(P[j][1]-45)/100*H+'px) scale(.45) rotate('+(j*37%30-15)+'deg)',opacity:1}],{duration:380,delay:d,fill:'both',easing:'ease-out'});
         if((r*n+j)%2===0)setTimeout(function(){SFX.p('card')},d)})},1500);
     setTimeout(function(){o.remove()},total)}
-  function banner(t){var e=document.createElement('div');e.className='wann';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},1700);
+  function banner(t){var e=document.createElement('div');e.className='wann';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},1650);
     if(navigator.vibrate)navigator.vibrate(80);
     try{if(window.speechSynthesis&&!SFX.muted()){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t.toLowerCase().replace('!',''));u.rate=1.05;speechSynthesis.speak(u)}}catch(e2){}}
+  function banners(l,i){if(i>=l.length)return;banner(l[i]);setTimeout(function(){banners(l,i+1)},1600)}
   function draw(){
-    if(S.ann&&root.GD.ann!==S.ann.id){root.GD.ann=S.ann.id;banner(S.ann.t)}
+    if(S.ann&&root.GD.ann!==S.ann.id){root.GD.ann=S.ann.id;banners([].concat(S.ann.t),0)}
     var $=function(i){return stage.querySelector(i)};if(!$('#ws'))return;
     var v=view(),me=S.turn===v&&S.over==null;
     $('#ws').innerHTML=S.pl.map(function(p,i){return'<div class="wseat'+(S.turn===i&&S.over==null?' on':'')+'">'+esc(p.name)+'<small>'+p.hand.length+' card'+(p.hand.length===1?'':'s')+(p.hand.length===1?' · LAST CARD':'')+'</small></div>'}).join('');
