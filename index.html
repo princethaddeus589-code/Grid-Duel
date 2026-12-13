@@ -220,7 +220,7 @@ const win=b=>{for(const l of LN)if(b[l[0]]!=='-'&&b[l[0]]===b[l[1]]&&b[l[0]]===b
 let mpMode=false,LV='hard',fbErr='',fb=null,user=null,uname=null,G=null,pending=null,mode='login',cur='splash',games={},gUn=null,restore=null;
 
 function show(id){cur=id;document.body.classList.toggle('pro',id==='stagescr'&&GD.cur==='chess');document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);$('#cb').hidden=!(G&&G.gid&&(id==='game'||id==='stagescr'));$('#vb').hidden=$('#cb').hidden;if($('#cb').hidden){$('#chat').hidden=true;if(window.VOICE&&user)VOICE.stop()}if(id==='friends'){nState();loadFriends()}if(id==='history')renderHist();persist()}
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2800)}
 function row(t,b,fn,sub){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=t;r.append(s);
   if(b){const x=document.createElement('button');x.className='btn y sm';x.textContent=b;x.onclick=fn;r.append(x)}
   else if(sub){const m=document.createElement('small');m.textContent=sub;r.append(m)}return r}
@@ -231,15 +231,23 @@ function ui(){$('#hello').textContent=(user?'Signed in as '+(uname||user.email):
 
 /* ===== Firebase (loaded lazily so the game still works offline) ===== */
 async function initFB(){
-  try{
-    const B='https://www.gstatic.com/firebasejs/10.12.2/';
-    const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
-    const app=a.getApps().length?a.getApp():a.initializeApp(CONFIG);
-    fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
-    au.getRedirectResult(fb.auth).catch(()=>{});
-    au.onAuthStateChanged(fb.auth,onAuth);
-  }catch(e){fb=null;fbErr=e.code||e.message||'unknown';noAuth();ui()}
+  for(let i=0;i<3&&!fb;i++){
+    try{
+      const B='https://www.gstatic.com/firebasejs/10.12.2/';
+      const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+      const app=a.getApps().length?a.getApp():a.initializeApp(CONFIG);
+      fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
+      au.getRedirectResult(fb.auth).catch(()=>{});
+      au.onAuthStateChanged(fb.auth,onAuth);fbErr='';return;
+    }catch(e){fb=null;fbErr=e.code||e.message||'unknown';if(i<2)await new Promise(r=>setTimeout(r,1500))}
+  }
+  noAuth();ui()
 }
+const fbHelp=()=>/fetch|import|load failed|network|module|script/i.test(fbErr)?'Cannot reach Google servers ('+fbErr+'). Switch between Wi-Fi and data, turn off VPN or data saver, open the app in Safari or Chrome (not inside WhatsApp or Facebook), then try again.':'Firebase did not start ('+fbErr+'). Check the CONFIG values and that Authentication and Firestore are enabled in Firebase.';
+async function ensureFB(){
+  if(!navigator.onLine){toast('Connect to the internet to use accounts.');return false}
+  if(fb)return true;toast('Connecting…');await initFB();await new Promise(r=>setTimeout(r,1200));
+  if(!fb){toast(fbHelp(),9000);return false}return true}
 async function onAuth(u){
   user=u;
   if(!u){uname=null;stopListen();stopSession();games={};noAuth();ui();return}
@@ -276,7 +284,7 @@ async function saveName(n){
   b.set(fs.doc(db,'usernames',n),{uid:id});b.set(fs.doc(db,'users',id),{username:n});
   await b.commit();uname=n;ui();return true}
 async function submitAuth(){
-  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values, and that Authentication and Firestore are enabled.':'Connect to the internet to use accounts.');
+  if(!await ensureFB())return;
   const {au,fs,db,auth}=fb,email=$('#email').value.trim(),pass=$('#pass').value,n=$('#uName').value.trim().toLowerCase();
   try{
     if(mode==='name'){if(await saveName(n)){setMode('login');show('splash')}return}
@@ -292,7 +300,7 @@ async function submitAuth(){
     else toast(erm(e))}finally{busy=false}
 }
 async function google(){
-  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values, and that Authentication and Firestore are enabled.':'Connect to the internet to use accounts.');
+  if(!await ensureFB())return;
   const p=new fb.au.GoogleAuthProvider();
   try{await fb.au.signInWithPopup(fb.auth,p)}
   catch(e){
@@ -535,7 +543,7 @@ $('#bOn').onclick=()=>show('mode');
 window.addEventListener('online',()=>{if(!fb)initFB()});
 $('#mOnline').onclick=async()=>{
   if(!navigator.onLine)return toast('You are offline. Use "On this phone", or connect to play online.');
-  if(!fb){toast('Connecting…');await initFB();await new Promise(r=>setTimeout(r,1500));if(!fb)return toast('Could not reach the game server ('+fbErr+'). Try again in a moment.')}
+  if(!fb){toast('Connecting…');await initFB();await new Promise(r=>setTimeout(r,1500));if(!fb)return toast(fbHelp(),9000)}
 if(!user){toast('Log in to play online');return show('auth')}show('friends')};
 $('#mLocal').onclick=()=>{pending=null;mpMode=true;show('games')};
 $('#lGo').onclick=()=>startLocal($('#nX').value.trim()||'Player 1',$('#nO').value.trim()||'Player 2');
