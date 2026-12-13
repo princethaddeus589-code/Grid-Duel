@@ -1,11 +1,27 @@
 /* Avatar maker + Truth or Dare */
 (function(){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const O={skin:['#8d5524','#5c3317','#c68642','#e0ac69','#ffdbac'],hair:['#111','#5a3216','#c9962c','#a02020','#2b4bd1'],style:['Short','Afro','Long','Bald','Cap'],top:['#e8351c','#0b8a50','#17278f','#f7b519','#222'],extra:['None','Glasses','Beard','Earrings']};
+const O={skin:[['#8d5524','#6b3f1a','#a86a35'],['#5c3317','#3f210e','#764522'],['#c68642','#a3622a','#dba062'],['#e0ac69','#bf8a4a','#efc588'],['#ffdbac','#e3b784','#ffe8cc'],['#3b2219','#26140d','#52311f']],hair:[['#141414','#454545'],['#5a3216','#8a5a30'],['#c9962c','#ecc56a'],['#9b1c1c','#d65a5a'],['#2b4bd1','#7d98ff'],['#dcdcdc','#ffffff']],style:['Short','Afro','Long','Bald','Cap'],top:['#d63a24','#14925a','#1d3aa8','#f0b323','#2a2a2e'],extra:['None','Glasses','Beard','Earrings']};
 let av={skin:0,hair:0,style:0,top:1,extra:0};try{av=JSON.parse(localStorage.getItem('gd_av'))||av}catch{}
-function face(a,s=44){const h=O.hair[a.hair],y=O.style[a.style],x=O.extra[a.extra];
- return`<svg width="${s}" height="${s}" viewBox="0 0 100 100" style="border-radius:50%;background:#cfe8ff;flex:none">${y==='Afro'?`<circle cx="50" cy="40" r="35" fill="${h}"/>`:y==='Long'?`<rect x="21" y="20" width="58" height="68" rx="26" fill="${h}"/>`:''}<path d="M18 100c2-36 62-36 64 0z" fill="${O.top[a.top]}"/><circle cx="50" cy="48" r="25" fill="${O.skin[a.skin]}"/>${y==='Bald'?'':y==='Cap'?`<path d="M24 40c2-30 50-30 52 0h14v5H24z" fill="${O.top[a.top]}"/>`:`<path d="M25 44c0-33 50-33 50 0-8-17-42-17-50 0z" fill="${h}"/>`}<circle cx="41" cy="48" r="3"/><circle cx="59" cy="48" r="3"/><path d="M40 60q10 9 20 0" stroke="#3a1c10" stroke-width="3" fill="none"/>${x==='Glasses'?'<g fill="none" stroke="#111" stroke-width="2.5"><circle cx="41" cy="48" r="8"/><circle cx="59" cy="48" r="8"/><path d="M49 48h2"/></g>':x==='Beard'?`<path d="M29 56q21 34 42 0-4 12-21 12T29 56z" fill="${h}"/>`:x==='Earrings'?'<g fill="#ffd34d"><circle cx="25" cy="59" r="4"/><circle cx="75" cy="59" r="4"/></g>':''}</svg>`}
-GD.face=face;
+let FID=0;
+function face(a,s=44){const id='f'+(++FID),sk=O.skin[a.skin%6],h=O.hair[a.hair%6],y=O.style[a.style%5],x=O.extra[a.extra%4],t=O.top[a.top%5],ey=['#2b1a10','#3b2314','#1f1f1f','#2b1a10','#3b2314'][a.skin%5];
+ const hf=`url(#${id}h)`,eye=(cx)=>`<ellipse cx="${cx}" cy="47" rx="5.2" ry="3.1" fill="#fff"/><circle cx="${cx}" cy="47" r="2.7" fill="${ey}"/><circle cx="${cx}" cy="47" r="1.2" fill="#000"/><circle cx="${cx+.9}" cy="46.2" r=".7" fill="#fff"/><path d="M${cx-5.4} 46.6Q${cx} 42.6 ${cx+5.4} 46.6" stroke="#1b110b" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M${cx-4.5} 48.8Q${cx} 50.6 ${cx+4.5} 48.8" stroke="${sk[1]}" stroke-width=".7" fill="none"/>`;
+ return`<svg width="${s}" height="${s}" viewBox="0 0 100 100" style="border-radius:50%;background:linear-gradient(#dff0ff,#a9cdee);flex:none"><defs><radialGradient id="${id}s" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="${sk[2]}"/><stop offset=".6" stop-color="${sk[0]}"/><stop offset="1" stop-color="${sk[1]}"/></radialGradient><linearGradient id="${id}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${h[1]}"/><stop offset=".5" stop-color="${h[0]}"/><stop offset="1" stop-color="${h[0]}"/></linearGradient><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t}"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+${y==='Afro'?`<circle cx="50" cy="38" r="31" fill="${hf}"/>`:y==='Long'?`<path d="M22 44Q20 14 50 14Q80 14 78 44L82 96H18Z" fill="${hf}"/>`:''}
+<path d="M8 100C10 82 28 75 42 72H58C72 75 90 82 92 100Z" fill="${t}"/><path d="M8 100C10 82 28 75 42 72H58C72 75 90 82 92 100Z" fill="url(#${id}t)"/>
+<rect x="42" y="62" width="16" height="16" rx="5" fill="${sk[1]}"/><path d="M41 73L50 86L59 73Q50 79 41 73Z" fill="${sk[0]}"/>
+<ellipse cx="29" cy="49" rx="3.6" ry="6.2" fill="${sk[0]}"/><ellipse cx="71" cy="49" rx="3.6" ry="6.2" fill="${sk[0]}"/>
+<ellipse cx="50" cy="46" rx="21.5" ry="26" fill="url(#${id}s)"/>
+${x==='Beard'?`<path d="M29 52Q30 80 50 81Q70 80 71 52Q66 67 50 68Q34 67 29 52Z" fill="${hf}"/>`:''}
+${y==='Short'?`<path d="M27.5 44Q24 14 50 16Q76 14 72.5 44Q69 30 58 27Q44 33 33 31Q29 35 27.5 44Z" fill="${hf}"/>`:y==='Afro'?`<path d="M28 42Q30 22 50 20Q70 22 72 42Q65 30 50 30Q35 30 28 42Z" fill="${hf}"/>`:y==='Long'?`<path d="M27.5 46Q26 20 50 18Q74 20 72.5 46Q64 28 50 27Q36 28 27.5 46Z" fill="${hf}"/>`:y==='Cap'?`<path d="M26 40Q27 14 50 14Q73 14 74 40Z" fill="${t}"/><path d="M22 40H80Q77 46 50 44Q28 46 22 40Z" fill="#000" fill-opacity=".35"/>`:`<ellipse cx="44" cy="26" rx="9" ry="4" fill="#fff" opacity=".18"/>`}
+<path d="M34 41Q40 37.5 46.5 40.5M53.5 40.5Q60 37.5 66 41" stroke="${y==='Bald'||y==='Cap'||h[0]==='#dcdcdc'?h[0]:h[0]}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+${eye(41)}${eye(59)}
+<path d="M50 48Q47.5 58 46 59.5Q50 62.5 54 59.5Q52.5 58 50 48Z" fill="${sk[1]}" opacity=".45"/><circle cx="48" cy="60" r=".9" fill="${sk[1]}"/><circle cx="52" cy="60" r=".9" fill="${sk[1]}"/>
+<ellipse cx="36" cy="58" rx="4.5" ry="3" fill="#d46a5a" opacity=".16"/><ellipse cx="64" cy="58" rx="4.5" ry="3" fill="#d46a5a" opacity=".16"/>
+<path d="M43 67Q47 64.3 50 66Q53 64.3 57 67Q50 70 43 67Z" fill="#8a3434"/><path d="M43.5 67Q50 74 56.5 67Q50 70 43.5 67Z" fill="#a84848"/><path d="M42 66.2Q50 72 58 66.2" stroke="#5a2020" stroke-width=".6" fill="none" opacity=".5"/>
+${x==='Glasses'?`<g fill="rgba(210,235,255,.22)" stroke="#1d1d1d" stroke-width="1.8"><rect x="31.5" y="42" width="17" height="11.5" rx="4.5"/><rect x="51.5" y="42" width="17" height="11.5" rx="4.5"/><path d="M48.5 46H51.5" fill="none"/></g>`:x==='Earrings'?'<circle cx="29" cy="56" r="2.4" fill="#ffd34d" stroke="#b8860b" stroke-width=".6"/><circle cx="71" cy="56" r="2.4" fill="#ffd34d" stroke="#b8860b" stroke-width=".6"/>':''}</svg>`}
+GD.face=face;GD.avCache={};
+GD.avOf=(uid,name,me)=>{if(me)return av;if(uid&&GD.avCache[uid])return GD.avCache[uid];let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return{skin:h%6,hair:(h>>3)%6,style:(h>>6)%5,top:(h>>9)%5,extra:(h>>12)%4}};
 const sec=document.createElement('div');sec.id='avatar';sec.className='screen';document.body.append(sec);
 const open=document.createElement('button');open.className='btn w';open.textContent='🙂 My avatar';document.querySelector('#bHist').before(open);
 function edit(){sec.innerHTML='<button class="back">‹ Back</button><h2>My avatar</h2><div style="text-align:center">'+face(av,160)+'</div><div class="list">'+Object.keys(O).map(k=>`<button class="btn w" data-k="${k}">Change ${k}</button>`).join('')+'<button class="btn y" data-k="ok">Save</button></div>';
@@ -17,7 +33,7 @@ function edit(){sec.innerHTML='<button class="back">‹ Back</button><h2>My avat
 open.onclick=edit;
 const bar=document.createElement('div');bar.style.cssText='display:flex;gap:18px;justify-content:center;align-items:center;font-weight:700;margin:6px';document.querySelector('#stage').before(bar);
 GD.header=async mp=>{if(!mp||!mp.online){bar.innerHTML=face(av);return}
- const L=await Promise.all(mp.uids.map(async u=>{try{return(await fb.fs.getDoc(fb.fs.doc(fb.db,'stats',u))).data()?.av}catch{}}));
+ const L=await Promise.all(mp.uids.map(async u=>{try{const a=(await fb.fs.getDoc(fb.fs.doc(fb.db,'stats',u))).data()?.av;if(a)GD.avCache[u]=a;return a}catch{}}));
  bar.innerHTML=L.map((a,i)=>face(a||{skin:0,hair:0,style:0,top:i,extra:0})+esc(mp.names[i])).join(' vs ')};
 
 /* Truth or Dare */
