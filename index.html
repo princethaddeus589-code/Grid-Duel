@@ -231,19 +231,30 @@ function ui(){$('#hello').textContent=(user?'Signed in as '+(uname||user.email):
 
 /* ===== Firebase (loaded lazily so the game still works offline) ===== */
 async function initFB(){
-  for(let i=0;i<3&&!fb;i++){
-    try{
-      const B='https://www.gstatic.com/firebasejs/10.12.2/';
-      const [a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
-      const app=a.getApps().length?a.getApp():a.initializeApp(CONFIG);
-      fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
-      au.getRedirectResult(fb.auth).catch(()=>{});
-      au.onAuthStateChanged(fb.auth,onAuth);fbErr='';return;
-    }catch(e){fb=null;fbErr=e.code||e.message||'unknown';if(i<2)await new Promise(r=>setTimeout(r,1500))}
+  /* Load the Firebase SDK from Google first, then from backup CDNs (a network that blocks one host usually allows another).
+     All three parts must come from the SAME source so they share one Firebase app. */
+  const SRC=[
+    ['gstatic',['https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js']],
+    ['jsdelivr',['https://cdn.jsdelivr.net/npm/firebase@10.12.2/app/+esm','https://cdn.jsdelivr.net/npm/firebase@10.12.2/auth/+esm','https://cdn.jsdelivr.net/npm/firebase@10.12.2/firestore/+esm']],
+    ['esm.sh',['https://esm.sh/firebase@10.12.2/app','https://esm.sh/firebase@10.12.2/auth','https://esm.sh/firebase@10.12.2/firestore']]];
+  const tried=[];
+  for(let round=0;round<2&&!fb;round++){
+    for(const [name,urls] of SRC){
+      if(fb)break;
+      try{
+        const [a,au,fs]=await Promise.all(urls.map(u=>import(u)));
+        const app=a.getApps().length?a.getApp():a.initializeApp(CONFIG);
+        fb={au,fs,auth:au.getAuth(app),db:fs.getFirestore(app)};
+        au.getRedirectResult(fb.auth).catch(()=>{});
+        au.onAuthStateChanged(fb.auth,onAuth);fbErr='';return;
+      }catch(e){fb=null;const m=e.code||e.message||'unknown';fbErr=m;if(round===0)tried.push(name)}
+    }
+    if(!fb&&round===0)await new Promise(r=>setTimeout(r,1500));
   }
+  if(tried.length)fbErr+=' [tried '+tried.join(', ')+']';
   noAuth();ui()
 }
-const fbHelp=()=>/fetch|import|load failed|network|module|script/i.test(fbErr)?'Cannot reach Google servers ('+fbErr+'). Switch between Wi-Fi and data, turn off VPN or data saver, open the app in Safari or Chrome (not inside WhatsApp or Facebook), then try again.':'Firebase did not start ('+fbErr+'). Check the CONFIG values and that Authentication and Firestore are enabled in Firebase.';
+const fbHelp=()=>/fetch|import|load failed|network|module|script/i.test(fbErr)?'Cannot connect to the sign-in service ('+fbErr+'). Switch between Wi-Fi and mobile data, turn off VPN, ad-blocker or data saver, open the link in Safari or Chrome (not inside WhatsApp or Facebook), then tap again.':'Firebase did not start ('+fbErr+'). Check the CONFIG values and that Authentication and Firestore are enabled in Firebase.';
 async function ensureFB(){
   if(!navigator.onLine){toast('Connect to the internet to use accounts.');return false}
   if(fb)return true;toast('Connecting…');await initFB();await new Promise(r=>setTimeout(r,1200));
