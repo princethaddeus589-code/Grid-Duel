@@ -48,7 +48,7 @@ function play(S,idx,shape){
   else if(c.n===8)skip=true;
   else if(c.n===14){S.owner=S.turn;S.gm=[];for(var k=1;k<S.pl.length;k++)S.gm.push((S.turn+k)%S.pl.length);again=true}
   else if(c.n===20){S.want=shape||SHAPES[Math.random()*5|0];S.msg+=' Shape: '+S.want+'.'}
-  var L=[],an=announce(c,S.pend.n),left=p.hand.length;if(an)L.push(an);
+  var L=[],an=announce(c,S.pend.n),left=p.hand.length;if(an)L.push(an);if(c.n===20)L.push('I NEED '+String(S.want).toUpperCase()+'!');
   if(left===0)L.push('CHECK UP!');else if(left===1)L.push('LAST CARD!');else if(left===2)L.push('WARNING! TWO CARDS LEFT');
   S.ann=L.length?{id:Math.random(),t:L}:null;
   if(endIfEmpty(S)){S.ann={id:Math.random(),t:L.concat('CHECK UP!')};return}
