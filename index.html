@@ -251,7 +251,16 @@ async function onAuth(u){
 
 /* ===== Auth ===== */
 let busy=false;
-const erm=e=>(e.code||'Something went wrong').replace('auth/','').replace(/-/g,' ');
+const AUTHMSG={'auth/operation-not-allowed':'Email sign-up is switched off. In Firebase: Authentication > Sign-in method > enable Email/Password.',
+'auth/configuration-not-found':'Firebase Authentication is not set up. In Firebase: Authentication > Get started.',
+'auth/email-already-in-use':'That email already has an account. Tap "Have an account? Log in".',
+'auth/weak-password':'Password must be at least 6 characters.','auth/invalid-email':'That email address looks wrong.',
+'auth/network-request-failed':'No internet. Check your data or Wi-Fi and try again.','auth/too-many-requests':'Too many tries. Wait a few minutes.',
+'auth/unauthorized-domain':'This website address is not allowed. In Firebase: Authentication > Settings > Authorized domains > add it.',
+'auth/invalid-api-key':'The Firebase key in CONFIG is wrong.','auth/api-key-not-valid':'The Firebase key in CONFIG is wrong.',
+'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email.',
+'auth/internal-error':'Firebase had a problem. Try again.','permission-denied':'Firebase rules are blocking this. Publish the latest firestore.rules.','unavailable':'Could not reach Firebase. Try again.'};
+const erm=e=>{console.error(e);const c=e&&e.code||'';return AUTHMSG[c]||'Could not finish ('+(c||e&&e.message||'unknown error')+')'};
 function setMode(m){mode=m;const n=m==='name',l=m==='login';
   $('#aT').textContent=n?'Choose a username':l?'Log in':'Create account';
   $('#aGo').textContent=n?'Continue':l?'Log in':'Sign up';
@@ -267,7 +276,7 @@ async function saveName(n){
   b.set(fs.doc(db,'usernames',n),{uid:id});b.set(fs.doc(db,'users',id),{username:n});
   await b.commit();uname=n;ui();return true}
 async function submitAuth(){
-  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values, and that Authentication and Firestore are enabled.':'Connect to the internet to use accounts.');
   const {au,fs,db,auth}=fb,email=$('#email').value.trim(),pass=$('#pass').value,n=$('#uName').value.trim().toLowerCase();
   try{
     if(mode==='name'){if(await saveName(n)){setMode('login');show('splash')}return}
@@ -278,10 +287,12 @@ async function submitAuth(){
       if(!(await saveName(n))){setMode('name');return}
     }else await au.signInWithEmailAndPassword(auth,email,pass);
     show('splash');
-  }catch(e){toast(erm(e))}finally{busy=false}
+  }catch(e){
+    if(mode==='signup'&&fb.auth.currentUser){setMode('name');toast('Account created, but the username was not saved. '+erm(e)+' Pick a username to finish.')}
+    else toast(erm(e))}finally{busy=false}
 }
 async function google(){
-  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values.':'Connect to the internet to use accounts.');
+  if(!fb)return toast(navigator.onLine?'Firebase did not start ('+fbErr+'). Check your CONFIG values, and that Authentication and Firestore are enabled.':'Connect to the internet to use accounts.');
   const p=new fb.au.GoogleAuthProvider();
   try{await fb.au.signInWithPopup(fb.auth,p)}
   catch(e){
